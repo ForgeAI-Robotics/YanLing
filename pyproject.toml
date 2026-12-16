@@ -1,0 +1,27 @@
+[project]
+name = "yanling"
+version = "0.2.0"
+requires-python = ">=3.10"
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint.per-file-ignores]
+"Text2Video/**" = ["N999"]
+"Video2Sim/**" = ["N999"]
+"DataAugment/**" = ["N999"]
+"Policy/**" = ["N999"]
+
+[project.optional-dependencies]
+review = ["numpy==2.1.2", "scipy==1.15.1", "mujoco==3.3.7", "clarabel==0.11.1"]
+scene = ["openai==2.54.0", "clarabel==0.11.1"]
+video = ["google-genai>=1,<3"]
+download = ["huggingface-hub>=0.30,<2", "yt-dlp>=2026.10.21"]
+
+[tool.setuptools.packages.find]
+include = ["yanling*", "Text2Video*", "Video2Sim*", "Policy*", "DataAugment*"]
+
+[tool.setuptools.package-data]
+Text2Video = ["prompts/*.txt"]
+Video2Sim = ["prompts/*.txt", "assets/*.xml"]

@@ -1,0 +1,32 @@
+<mujoco model="pedal_bin_real_reference">
+  <compiler angle="radian" />
+  <asset>
+    <mesh name="photobin_front" vertex="-0.116 -0.1 0.024 0.116 -0.1 0.024 0.11 -0.094 0.024 -0.11 -0.094 0.024 -0.158 -0.134 0.526 0.158 -0.134 0.526 0.152 -0.128 0.526 -0.152 -0.128 0.526" />
+    <mesh name="photobin_right" vertex="0.116 -0.1 0.024 0.116 0.1 0.024 0.11 0.094 0.024 0.11 -0.094 0.024 0.158 -0.134 0.526 0.158 0.134 0.526 0.152 0.128 0.526 0.152 -0.128 0.526" />
+    <mesh name="photobin_back" vertex="0.116 0.1 0.024 -0.116 0.1 0.024 -0.11 0.094 0.024 0.11 0.094 0.024 0.158 0.134 0.526 -0.158 0.134 0.526 -0.152 0.128 0.526 0.152 0.128 0.526" />
+    <mesh name="photobin_left" vertex="-0.116 0.1 0.024 -0.116 -0.1 0.024 -0.11 -0.094 0.024 -0.11 0.094 0.024 -0.158 0.134 0.526 -0.158 -0.134 0.526 -0.152 -0.128 0.526 -0.152 0.128 0.526" />
+  </asset>
+  <worldbody>
+    <body name="bin">
+      <geom name="bin_bottom" type="box" pos="0 0 .014" size=".116 .092 .014" rgba=".29 .37 .10 1" />
+      <geom name="bin_left" type="mesh" rgba=".29 .37 .10 1" mesh="photobin_left" />
+      <geom name="bin_right" type="mesh" rgba=".29 .37 .10 1" mesh="photobin_right" />
+      <geom name="bin_front" type="mesh" rgba=".29 .37 .10 1" mesh="photobin_front" />
+      <geom name="bin_back" type="mesh" rgba=".29 .37 .10 1" mesh="photobin_back" />
+      <geom name="rear_linkage_cover" type="box" pos="0 .119 .263" size=".020 .008 .238" euler="-.097 0 0" rgba=".79 .77 .68 1" contype="0" conaffinity="0" />
+      <body name="lid" pos="0 .139 .536">
+        <joint name="lid_hinge" type="hinge" axis="-1 0 0" range="0 1.42" damping=".16" />
+        <geom name="lid_geom" type="box" pos="0 -.138 0" size=".168 .138 .008" rgba=".88 .86 .77 1" mass=".17" />
+        <geom name="lid_step" type="box" pos="0 -.138 .014" size=".157 .128 .008" rgba=".90 .88 .79 1" mass=".07" />
+        <geom name="lid_top" type="box" pos="0 -.138 .028" size=".140 .111 .006" rgba=".92 .90 .82 1" mass=".05" />
+      </body>
+      <body name="pedal" pos="0 -.120 .089">
+        <joint name="pedal_hinge" type="hinge" axis="1 0 0" range="0 .19" damping=".55" />
+        <geom name="pedal_geom" type="box" pos="0 -.076 0" size=".085 .058 .011" rgba=".85 .83 .75 1" mass=".13" friction="1.15 .015 .001" />
+      </body>
+    </body>
+  </worldbody>
+  <equality>
+    <joint name="pedal_to_lid" joint1="lid_hinge" joint2="pedal_hinge" polycoef="0 7.2 0 0 0" />
+  </equality>
+</mujoco>

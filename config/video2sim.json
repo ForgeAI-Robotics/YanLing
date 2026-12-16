@@ -1,0 +1,88 @@
+{
+  "schema": "yanling.video2sim.v1",
+  "models": {
+    "body": "checkpoints/video-to-sim/body/gvhmr_siga24_release.ckpt",
+    "mano": "checkpoints/video-to-sim/body-models/mano_numeric",
+    "smplx": "checkpoints/text-to-video/interaction/body/smplx"
+  },
+  "robot": "checkpoints/video-to-sim/assets/g1_o6/robot.xml",
+  "director": {
+    "provider": "codex-cli",
+    "model": "",
+    "override_env": "YANLING_DIRECTOR_MODEL",
+    "timeout_seconds": 240,
+    "max_repairs": 2,
+    "api": {
+      "base_url_env": "YANLING_SCENE_BASE_URL",
+      "key_env": "YANLING_SCENE_API_KEY",
+      "model_env": "YANLING_SCENE_MODEL",
+      "timeout_seconds": 180
+    },
+    "contact_sample_fps": 2,
+    "max_contact_frames": 48
+  },
+  "perception": {
+    "static_camera": false,
+    "chord": {
+      "runtime": "checkpoints/video-to-sim/chord/runtime.json"
+    }
+  },
+  "object_observation": {
+    "sam3_checkpoint": "checkpoints/video-to-sim/objects/sam3.pt"
+  },
+  "source_orientation": {
+    "enabled": true
+  },
+  "contact_calibration": true,
+  "augmentation_motor_check": true,
+  "retarget": {
+    "backend": "umr",
+    "motor_probe": false,
+    "correspondence_epochs": 500
+  },
+  "replay": {
+    "mode": "reference",
+    "actuation": {
+      "reference_press_assist_n": 115.0,
+      "sonic_dir": "checkpoints/video-to-sim/sonic",
+      "o6": {
+        "sides": [
+          "left",
+          "right"
+        ],
+        "kp": 4.0,
+        "kd": 0.08,
+        "effort_limit_nm": 0.6
+      }
+    },
+    "width": 960,
+    "height": 720,
+    "max_penetration_m": 0.01,
+    "max_contact_residual_m": 0.03,
+    "max_body_joint_deviation_rad": 0.6,
+    "body_max_acceleration_rad_s2": 35.0,
+    "hand_max_acceleration_rad_s2": 60.0,
+    "fidelity": {
+      "min_body_overlap": 0.65,
+      "max_finger_error_m": 0.03,
+      "max_object_error_m": 0.1,
+      "max_release_error_m": 0.02
+    }
+  },
+  "contacts": {
+    "proximity_m": 0.04,
+    "max_iterations": 30
+  },
+  "repair": {
+    "max_attempts": 5,
+    "release_feedback_only_extra": true,
+    "max_wall_time_seconds": 900,
+    "stagnation_patience": 3
+  },
+  "boneseed_bundle": "checkpoints/video-to-sim/boneseed",
+  "measured_objects_by_video": {
+    "73203b6f8962409be2d2dc5fd7ba3b2bc6a3961f2c97184125ef0a8b66946f8a": {
+      "pedal_bin": "pedal_bin_real_reference"
+    }
+  }
+}

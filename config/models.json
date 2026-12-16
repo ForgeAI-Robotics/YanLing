@@ -1,0 +1,105 @@
+{
+  "search": {
+    "catalog_first": true,
+    "catalog_min_score": 65,
+    "provider": "openai-responses",
+    "model": "gpt-5-mini",
+    "credential_env": "OPENAI_API_KEY",
+    "override_env": "YANLING_SEARCH_MODEL",
+    "max_candidates": 10,
+    "download_top_k": 5,
+    "allow_partial": true,
+    "allow_public_downloads": true
+  },
+  "video": {
+    "provider": "gemini-veo",
+    "model": "veo-3.1-generate-preview",
+    "credential_env": "GEMINI_API_KEY",
+    "override_env": "YANLING_VIDEO_MODEL"
+  },
+  "interaction": {
+    "qwen": {
+      "id": "Qwen/Qwen2.5-3B-Instruct",
+      "path": "checkpoints/text-to-video/interaction/planner/Qwen2.5-3B-Instruct",
+      "override_env": "YANLING_QWEN",
+      "source": "https://huggingface.co/Qwen/Qwen2.5-3B-Instruct"
+    },
+    "smplx": {
+      "path": "checkpoints/text-to-video/interaction/body/smplx",
+      "override_env": "YANLING_SMPLX"
+    },
+    "fingernet": {
+      "path": "checkpoints/text-to-video/interaction/hands/FingerNet/model-17.pt",
+      "override_env": "YANLING_FINGERNET"
+    },
+    "clip": {
+      "path": "checkpoints/text-to-video/interaction/hands/CLIP/open_clip_pytorch_model.bin",
+      "override_env": "YANLING_HOI_CLIP"
+    },
+    "author": {
+      "path": "checkpoints/text-to-video/interaction/hands/hoifhli-runtime",
+      "override_env": "YANLING_HOIFHLI_SOURCE",
+      "revision": "2f16006d249acff0e79ec3429a993c086ccc54d4"
+    },
+    "initial_pose": {
+      "path": "checkpoints/text-to-video/interaction/body/standing_initial_pose.npz",
+      "override_env": "YANLING_INITIAL_POSE"
+    },
+    "bin_scene": {
+      "path": "checkpoints/text-to-video/interaction/assets/pedal_bin/scene.xml",
+      "override_env": "YANLING_BIN_SCENE"
+    }
+  },
+  "video_providers": {
+    "openrouter": {
+      "provider": "openrouter-video",
+      "base_url": "https://openrouter.ai/api/v1",
+      "model": "google/veo-3.1",
+      "credential_env": "OPENROUTER_API_KEY",
+      "override_env": "YANLING_OPENROUTER_VIDEO_MODEL",
+      "parameters": {
+        "aspect_ratio": "16:9",
+        "duration": 8,
+        "resolution": "720p",
+        "generate_audio": false
+      }
+    },
+    "veo": {
+      "provider": "gemini-veo",
+      "model": "veo-3.1-generate-preview",
+      "credential_env": "GEMINI_API_KEY",
+      "override_env": "YANLING_VIDEO_MODEL"
+    },
+    "runway": {
+      "provider": "runway",
+      "base_url": "https://api.dev.runwayml.com/v1",
+      "model": "gen4.5",
+      "credential_env": "RUNWAYML_API_SECRET",
+      "override_env": "YANLING_RUNWAY_MODEL",
+      "parameters": {
+        "ratio": "1280:720",
+        "duration": 10
+      }
+    },
+    "luma": {
+      "provider": "luma",
+      "base_url": "https://api.lumalabs.ai/dream-machine/v1",
+      "model": "ray-2",
+      "credential_env": "LUMAAI_API_KEY",
+      "override_env": "YANLING_LUMA_MODEL",
+      "parameters": {
+        "aspect_ratio": "16:9",
+        "duration": "9s",
+        "resolution": "720p"
+      }
+    }
+  },
+  "default_video_provider": "openrouter",
+  "director": {
+    "provider": "codex-cli",
+    "model": "",
+    "override_env": "YANLING_DIRECTOR_MODEL",
+    "timeout_seconds": 240,
+    "max_repairs": 2
+  }
+}

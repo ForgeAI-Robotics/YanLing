@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 96" width="128" height="96" role="img" aria-labelledby="title">
+  <title id="title">YanLing half-mask with cheek markings and an open smile</title>
+  <path fill="#30253e" d="M4 12Q6 9 12 12Q25 20 40 22Q52 24 60 13L64 7L69 14Q77 24 89 22Q105 20 117 12Q124 8 124 15L121 38Q118 55 103 68L78 85Q68 92 63 93Q53 90 44 84L23 69Q8 58 6 40Z"/>
+  <path fill="#eee6ec" d="M9 17Q25 26 41 27Q55 28 64 15Q73 28 89 27Q106 25 119 17L116 38Q113 52 100 64L76 81Q68 87 63 88Q54 85 46 79L26 65Q13 54 11 40Z"/>
+  <path fill="#cabbd4" d="M119 17L116 38Q113 52 100 64L76 81Q68 87 63 88L73 76Q91 69 101 55Q110 42 112 24Z"/>
+  <path fill="#b29fbc" d="M11 37Q18 52 31 59L49 74L55 82L45 78L26 65Q15 55 12 44Z"/>
+  <g fill="none" stroke="#51365f" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M26 36C20 36 20 27 25 27C32 27 33 39 28 42L37 46L34 50L43 53"/>
+    <path d="M102 36C108 36 108 27 103 27C96 27 95 39 100 42L91 46L94 50L85 53"/>
+  </g>
+  <path fill="#382438" d="M40 48Q60 51 86 42Q81 60 70 69Q63 75 56 70Q46 64 40 48Z"/>
+  <path fill="#fff9f4" d="M45 51Q63 52 81 46L77 52Q64 56 48 55Z"/>
+  <path fill="#c58192" d="M53 62Q61 55 72 60Q66 69 60 68Q56 67 53 62Z"/>
+</svg>

@@ -1,0 +1,83 @@
+{
+  "repository": "https://github.com/hanyang9/UMR",
+  "revision": "d1cdaedaf67a827198da71c5fa831f48b2e51f91",
+  "modules": {
+    "retarget_smpl_to_humanoid_surface_vector": {
+      "source": "scripts/retarget_smpl_to_humanoid_surface_vector.py",
+      "sha256": "d767f5ca84866ed17efac811545a7e6603c9dd678a68e3a6e14f0e86a0753a6f"
+    },
+    "retarget_composite_racket": {
+      "source": "scripts/retarget_composite_racket.py",
+      "sha256": "c57768337967e6a0284456fec5ca81200459f0c1870b26e97a20a75da5075bd4"
+    },
+    "surface_sampling": {
+      "source": "scripts/surface_sampling.py",
+      "sha256": "4642f3df151a1f8bddfec735299f87cd4abac8adb1796f0454e4a1223af77454"
+    },
+    "mujoco_point_cloud_center": {
+      "source": "scripts/mujoco_point_cloud_center.py",
+      "sha256": "c96a941073e5aa18265e999af2497b4b5a24703ad7081de9b16ecc701f5ea3c6"
+    },
+    "mujoco_geom_surface": {
+      "source": "scripts/mujoco_geom_surface.py",
+      "sha256": "90ee2f2a05e7bcfec22812a5681344b08f75351d1323a0ed263bc4ca9194b877"
+    },
+    "humanoid_retarget_config": {
+      "source": "scripts/humanoid_retarget_config.py",
+      "sha256": "e926b2f48ba6b559ce24144983a19cae62a258ca771a4426fbcc89918a33aa22"
+    },
+    "shared_smplx_correspondence": {
+      "source": "scripts/shared_smplx_correspondence.py",
+      "sha256": "0251c48e71ad4ae58889b31f7049b65594148792ea5004c1a417014f71240928"
+    },
+    "smpl_surface_retarget_common": {
+      "source": "scripts/smpl_surface_retarget_common.py",
+      "sha256": "10fb5bc1bcb970b736b98f65cf9be5eaa28005e615f2c2672bb39cb31e24a211"
+    },
+    "smplx_model_loader": {
+      "source": "scripts/smplx_model_loader.py",
+      "sha256": "5e83416e7cc2b6f76c8109ec62460f5a5fb5f55af4e219e96a0519791c8cc2fd"
+    },
+    "nr_source": {
+      "source": "scripts/nr_source.py",
+      "sha256": "3d18269fd91ac20109fc8167218746a89e05ae85331016c5daf7b1cc95f9de1b"
+    },
+    "soma_source": {
+      "source": "scripts/soma_source.py",
+      "sha256": "25425fde6b77a260acfed8c9d39d14298bc99b004aa62be9fc6c8487cc24e817"
+    },
+    "view_smpl_mujoco": {
+      "source": "view_smpl_mujoco.py",
+      "sha256": "7552a7fb603fe89b32f42f25d3aa7e94ea2251d52da512111cd5df90cfd835e2"
+    },
+    "train_correspondence_template_residual_ae": {
+      "source": "scripts/train_correspondence_template_residual_ae.py",
+      "sha256": "90cb6e79f869fc424dad57252604fe33e8b2317f638a1cab63475d3b280d0df6"
+    },
+    "build_correspondence_ae_dataset": {
+      "source": "scripts/build_correspondence_ae_dataset.py",
+      "sha256": "b5661f1ad0deac9998cae7bb5bd10144ca34dabe860daf488867f1e06df326b7"
+    },
+    "humanoid_retarget_pipeline": {
+      "source": "scripts/humanoid_retarget_pipeline.py",
+      "sha256": "520fe066345eda0fca5d97bd2f12c32c1cadd09c9b41b68cc0185d60e62077d0"
+    },
+    "retarget_body_segment_surface": {
+      "source": "scripts/retarget_body_segment_surface.py",
+      "sha256": "d9b918f06f769ceb8acc42a726fa105d64947fa2f7c9fb5da0e7687161ab4a84"
+    },
+    "source_self_contact": {
+      "source": "scripts/source_self_contact.py",
+      "sha256": "4e4afc770f868eae536d322ccd0c1d52ba65a385dc0dad6fd1f58f2c19d66985"
+    }
+  },
+  "changes": [
+    "Namespaced imports and packaged resource paths",
+    "Training and retargeting run(args) library entrypoints; no algorithm changes"
+  ],
+  "resources": {
+    "LICENSE": "7976e004a50466e0ac0c03dac800ac78dd3d4aa483f0545a04e98deb9150b8ee",
+    "assets/smplx_parts_segm.pkl": "bb69c10801205c9cfb5353fdeb1b9cc5ade53d14c265c3339421cdde8b9c91e7",
+    "humanoid_retarget_defaults.json": "6d25c63520e25c88bfbe472312b9698f97032b1777b37e80d3f55521924173a2"
+  }
+}

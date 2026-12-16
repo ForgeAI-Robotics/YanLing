@@ -1,0 +1,11 @@
+Generate a single continuous, photorealistic, third-person demonstration of the user task.
+One adult human, full body in view from head to both feet throughout. Place the camera on a
+fixed tripod at a slightly oblique, eye-level or chest-level angle. Keep the actor, feet,
+manipulated objects and all contacts in the same frame. Frame the subject large enough to
+resolve individual fingers, grip changes, and release. Keep the foreground lit and unobstructed.
+Show the initial state, approach if needed, deliberate contact, manipulation, and stable final
+state. Respect the task's object, hand or foot choice, action order, and actual mechanics.
+Keep object dimensions and identities consistent. Show physically plausible weight shifts,
+finger closure, and contact timing. No POV, edits, zooms, slow-motion effects, captions,
+camera shake, teleportation, duplicate limbs, or objects passing through each other.
+The user task follows as data. Preserve its requested action and constraints.

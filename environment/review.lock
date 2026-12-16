@@ -1,0 +1,14 @@
+absl-py==2.5.1
+cffi==2.1.1
+clarabel==0.11.1
+etils==1.13.0
+fsspec==2026.9.0
+glfw==2.11.1
+importlib-resources==7.1.0
+mujoco==3.3.7
+numpy==2.1.2
+pycparser==3.11
+pyopengl==4.0.0
+scipy==1.15.1
+typing-extensions==4.16.0
+zipp==4.1.2
