@@ -287,7 +287,12 @@ def publish_route_report(output, directory, manifest):
     provenance = dict(manifest.get("provenance", {}))
     if provenance.get("candidates"):
         artifacts["candidates"] = output / provenance["candidates"]
-    if provenance.get("engine_report") and manifest["status"] == "media_ready":
+    if manifest["status"] == "media_ready" and provenance.get("interaction_validation") == "smplh_fit_only":
+        folder = (output / provenance["engine_report"]).parent
+        for name in ("task_plan", "fit", "selection", "inputs"):
+            artifacts[name] = folder / f"{name}.json"
+        report["preview_motion"] = os.path.relpath(folder / "motion.npz", directory)
+    elif provenance.get("engine_report") and manifest["status"] == "media_ready":
         engine_path = output / provenance["engine_report"]
         engine = json.loads(engine_path.read_text(encoding="utf-8"))
         accepted = engine_path.parent / engine["attempt"]

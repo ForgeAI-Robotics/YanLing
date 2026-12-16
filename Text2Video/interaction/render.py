@@ -34,7 +34,7 @@ def look_at(eye, target):
     return pose
 
 
-def render(path, output):
+def render(path, output, *, detail=False):
     data = np.load(path)
     human, obj = data["human_vertices"], data["object_vertices"]
     if not np.isfinite(human).all() or not np.isfinite(obj).all():
@@ -64,6 +64,12 @@ def render(path, output):
     )
     target = data["camera_target"] if "camera_target" in data.files else center
     view_span = float(data["camera_span"]) if "camera_span" in data.files else span
+    if detail:
+        from scipy.ndimage import gaussian_filter1d
+
+        targets = gaussian_filter1d(data["object_translation"], 3, axis=0)
+        size = np.ptp(obj, axis=1).max()
+        view_span = max(.68, float(size) * 1.35)
     pose = look_at(target + view_span * direction, target)
     camera_node = scene.add(pyrender.PerspectiveCamera(yfov=np.pi / 4), pose=pose)
     scene.add(pyrender.DirectionalLight(color=np.ones(3), intensity=2.5), pose=pose)
@@ -86,8 +92,8 @@ def render(path, output):
             macro_block_size=1,
         ) as writer:
             for i in range(len(human)):
-                if "camera_targets" in data.files:
-                    target = data["camera_targets"][i]
+                if detail or "camera_targets" in data.files:
+                    target = targets[i] if detail else data["camera_targets"][i]
                     scene.set_pose(camera_node, look_at(target + view_span * direction, target))
                 for node in previous:
                     scene.remove_node(node)

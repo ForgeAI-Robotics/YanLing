@@ -175,7 +175,14 @@ def workflow(prompt, output, max_attempts=5, plan_only=False, video_condition=No
     os.environ["YANLING_AUTHOR_WORKSPACE"] = str(output / "author_work")
     record = {"stage": "intent", "accepted": False, "attempts": []}
     try:
+        from .light_route import animate, resolve_object
+
         family = interaction_family(prompt)
+        if family == "object":
+            name = resolve_object(prompt)
+            if name is None:
+                raise UnsupportedPush("No matching rigid asset. See doc/text-to-video/light.md")
+            return animate(prompt, name, output, record, max_attempts, plan_only, video_condition)
         if family == "push":
             validate_push_request(prompt)
         intent = plan_language(

@@ -43,7 +43,13 @@ def validate_push_request(prompt):
 
 def interaction_family(prompt):
     text = prompt.casefold()
-    return "deposit" if "bin" in text and any(word in text for word in ("pedal", "drop", "throw")) else "push"
+    if re.search(r"\b(?:bin|trashbin|trash can|garbage can)\b", text) and re.search(
+        r"\b(?:pedal|drop\w*|throw\w*)\b", text
+    ):
+        return "deposit"
+    if re.search(r"\b(?:panel|door|drawer|button|slider|switch|hinge)\b", text):
+        return "push"
+    return "object"
 
 
 def validate_push(raw, prompt):

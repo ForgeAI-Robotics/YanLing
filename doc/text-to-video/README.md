@@ -4,7 +4,7 @@
 |---|---|---|
 | `search` | Licensed media catalog, an OpenAI web-search API, the signed-in Codex CLI, or an explicitly supplied local clip | Ranked candidates and a playable human video when available |
 | `generate` | Task-conditioned prompt sent to a configured video API | Third-person full-body video when the provider completes the job |
-| `interaction` | Local Qwen, SMPL-X, HOIfHLI, and task geometry | Human video, hand close-up, and synchronized native motion and scene |
+| `interaction` | Task solvers or [LIGHT](light.md) | Body and detail videos, synchronized motion and branch-specific validation |
 
 Use the [unified CLI](../pipeline.md) to continue automatically into
 Video2Sim. For standalone video creation:
@@ -22,7 +22,12 @@ Candidate metadata, provider responses and model diagnostics stay in
 
 ## Local interaction
 
-The local planner supports two motion families. The deposit operator starts
+For rigid-object actions such as lifting, carrying or transferring an item,
+see [LIGHT setup and output](light.md). This branch returns a kinematic
+SMPL-H preview for review. Only the two specialized solvers below publish
+the native scene and SMPL-X handoff required by Video2Sim.
+
+The deposit operator starts
 from standing with paper, a bottle or a can, then operates the pedal bin and
 releases the object. The palm-push operator starts from standing and drives a
 single fixed-base slider or hinge with the right open hand. Qwen extracts
