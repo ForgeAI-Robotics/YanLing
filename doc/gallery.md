@@ -7,22 +7,25 @@
 | [Chair](../assets/gallery/push.gif) | 325-frame scene-bound reference | Two-hand approach and translation toward a desk |
 | [Water jug](../assets/gallery/lift.gif) | 266-frame scene-bound reference | Lowering the body, lifting and reorienting a jug |
 | [Pedal bin](../assets/gallery/drop.gif) | 191-frame scene-bound reference | Foot motion relative to the pedal and release timing |
-| [Refrigerator](../assets/gallery/fridge.gif) | Separate GR00T + SONIC rollout in Isaac Sim with PhysX | Right door reached 48.1 degrees with a one-second hold above 45 degrees |
+| [Refrigerator](../assets/gallery/fridge.gif) | Standing refrigerator rollout, batch 0000, episode 41 | Right hand starts the pull and left hand continues until the right door reaches 90° |
 
-For the first three clips, we read the archived joint and object coordinates,
-evaluated rigid transforms from the original MJCF model offline, then authored
-USD meshes and animated their transforms in Isaac Sim 4.5. The frames come
-from the RTX renderer. The object colors aid visibility. Replaying these
-transforms does not test dynamic balance or contact forces. The refrigerator
-view is cropped from the external camera of a recorded closed-loop rollout.
-It demonstrates opening only. Its policy is separate from the native trainer.
+All four clips use the same G1 + O6 visual model, floor and lighting in Isaac
+Sim 4.5. We evaluated the archived MJCF transforms offline and animated USD
+meshes with the RTX renderer. The first three clips replay retargeted
+references. The fourth replays a separate simulation recording from 3.8 s
+to the end at twice the recorded speed. We used the recorded body and door
+transforms without rescaling the opening angle. These replays show motion
+and timing. They do not independently test contact forces or balance.
 
 ## G1 hardware
 
-The [hardware excerpt](../assets/gallery/hardware.gif) pairs the external and
-head-camera recordings from one pedal-bin trial. The face in the background
-is obscured. Audio, absolute timestamps, raw logs and phone footage are omitted.
-The overlays are approximate annotations aligned to the recorded preview clock.
+The [hardware excerpt](../assets/gallery/hardware.gif) shows one trial from
+three cameras. The large phone view captures the entire robot, including both
+feet. The side and head cameras show the pedal and the release area. We
+aligned the phone to the logged views using the onset of lid motion, with
+an approximate 2.1 s offset. Background faces are obscured. The public clip
+excludes audio, timestamps and raw logs.
+
 The following times are relative to the controller session start.
 
 | Time | Evidence |

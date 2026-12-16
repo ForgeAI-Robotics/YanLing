@@ -24,16 +24,17 @@ A separate motor training stage learns how to respond when an object resists.
 | **Open a pedal bin and release paper** | **Open a refrigerator** |
 | <img src="assets/gallery/drop.gif" alt="G1 presses the pedal and opens its hand over the bin" width="432"/> | <img src="assets/gallery/fridge.gif" alt="G1 pulls the right refrigerator door open" width="432"/> |
 
-All four clips use **NVIDIA Isaac Sim** imagery. The chair, jug and bin show
-RTX renders of retargeted reference trajectories. The refrigerator shows a
-separate closed-loop GR00T + SONIC experiment in PhysX.
+All four clips replay G1 + O6 motion in **NVIDIA Isaac Sim 4.5** with the
+same RTX lighting and background. The refrigerator sequence shows a handoff
+from the right hand to the left as the door opens to 90° (2× playback).
 [Rendering and evaluation details](doc/gallery.md)
 
 ## Sim-to-Real
 
-<p align="center"><img src="assets/gallery/hardware.gif" width="848" alt="External and head cameras on a real G1 during pedal operation and hand release"/></p>
+<p align="center"><img src="assets/gallery/hardware.gif" width="848" alt="Full-body, side and head-camera views of the same G1 pedal-bin trial"/></p>
 
-The two views show one hardware trial. The controller issued a release
+The full-body view on the left shows foot placement and balance. The side and
+head cameras on the right show the bin and hand during the same trial. The controller issued a release
 command at 4.09 s and its release flag changed at 5.11 s. A timeout during
 the return triggered recovery control. The earlier hardware policy and the
 gallery references have separate provenance.
