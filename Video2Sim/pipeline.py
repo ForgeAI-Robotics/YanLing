@@ -490,7 +490,7 @@ def _run(
         else:
             proposal = json.loads((candidate_scene / "scene_spec.json").read_text())
             model, q = build.proposed(robot, proposal, times, body_motion, robot_q, p,
-                measured_objects=measured_objects)
+                measured_objects=measured_objects, mesh_bindings=settings.get("mesh_bindings"))
             events = from_proposal(
                 proposal,
                 times,
@@ -557,7 +557,17 @@ def _run(
             q[0] if stance is None else stance,
         )
         model, q = relocate(p / "scene.xml", model, q, {}, layout=layout)
-        missing.extend(bind_visible(model, times, events, process))
+        lift_profile = settings.get("upright_mesh_grasp")
+        lifts = None
+        if (lift_profile and route != "interaction" and mode == "reference"
+                and settings.get("contact_calibration") and not native_grasp):
+            from .retargeting.mesh_grasp import observed_lifts
+
+            lifts = observed_lifts(model, q, times, events, process, motion["hand_observed"])
+        if not lifts:
+            missing.extend(bind_visible(model, times, events, process))
+        else:
+            lifts[-1]["tabletop_release"] = process["releases"][0]
         adjustments = []
         sweep_report = {}
         align_swing = profile.pop("align_swing_to_contact", False)
@@ -686,26 +696,32 @@ def _run(
                 raise ValueError("Unexpected O6 change before calibration")
             q = prepare_motion(model, q, times, protected)
             np.savez_compressed(p / "source_hand_targets.npz", targets=hand_targets, time_s=times)
-        q, report = refine(
-            model,
-            q,
-            times,
-            events,
-            robot_model.nq,
-            calibrate_contacts=calibration_enabled,
-            bound_reference=calibration_enabled and mode == "reference",
-            wrist_targets=wrist_targets,
-            fitted_grasp=fitted_grasp,
-            release_waypoints=waypoints(
+        if lifts:
+            from .retargeting.mesh_grasp import calibrate
+
+            q, report = calibrate(model, q, times, events, lifts, lift_profile)
+            write_json(p / "o6_grasp_adaptation.json", report["mesh_grasp"])
+        else:
+            q, report = refine(
                 model,
                 q,
                 times,
-                observed_events(model, times, events, native_grasp),
-                clearance=clearance,
-                recovery=recovery,
-            ),
-            **profile,
-        )
+                events,
+                robot_model.nq,
+                calibrate_contacts=calibration_enabled,
+                bound_reference=calibration_enabled and mode == "reference",
+                wrist_targets=wrist_targets,
+                fitted_grasp=fitted_grasp,
+                release_waypoints=waypoints(
+                    model,
+                    q,
+                    times,
+                    observed_events(model, times, events, native_grasp),
+                    clearance=clearance,
+                    recovery=recovery,
+                ),
+                **profile,
+            )
         changed = not np.array_equal(q[:, hand_addresses], hand_targets)
         if changed and not calibration_enabled:
             raise ValueError("Body refinement altered the retargeted O6 joint targets")
@@ -714,7 +730,7 @@ def _run(
             np.max(np.abs(q[:, hand_addresses] - hand_targets), initial=0)
         )
         report["calibration_enabled"] = calibration_enabled
-        report["o6_grasp_adaptation"] = fitted_grasp is not None
+        report["o6_grasp_adaptation"] = fitted_grasp is not None or bool(lifts)
         np.savez_compressed(
             p / "reference.npz",
             qpos=q,
@@ -1130,7 +1146,9 @@ def _run(
             "contacts": settings["contacts"],
             "repair": settings.get("repair", {}),
             "quality_limits": settings["replay"],
-            "contact_placement_revision": 3,
+            "contact_placement_revision": 4,
+            "upright_mesh_grasp": settings.get("upright_mesh_grasp"),
+            "mesh_bindings": settings.get("mesh_bindings", []),
             "contact_calibration": settings.get("contact_calibration", False),
         },
         repair,

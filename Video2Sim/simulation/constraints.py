@@ -860,6 +860,13 @@ def rollout(
         )
     )
     report["acceptance_checks"] = task_acceptance(report)
+    if any("tabletop_release" in e for e in held):
+        from .tabletop import audit_return
+
+        check = audit_return(model, actual, times, events, report)
+        report["tabletop_return"] = check
+        report["acceptance_checks"]["tabletop_return"] = check["passed"]
+        report["strict_reference_passed"] &= check["passed"]
     contact_checks = contact_audit.report()
     report["contact_point_checks"] = contact_checks
     if contact_checks:

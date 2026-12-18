@@ -587,7 +587,7 @@ def refine(
 def bind_image_anchors(
     model, poses, times, events, camera, source_times, image_size, scale, ground
 ):
-    """Back-project a visible contact on its declared primitive in the source scene."""
+    """Back-project a visible contact on its declared collision surface in the source scene."""
     import mujoco
 
     data = mujoco.MjData(model)
@@ -606,9 +606,16 @@ def bind_image_anchors(
         eye = -scale * rotations[index].T @ shifts[index]
         eye[2] -= scale * ground
         data.qpos[:] = poses[np.argmin(np.abs(times - time))]
-        mujoco.mj_kinematics(model, data)
+        mujoco.mj_fwdPosition(model, data)
         distances = []
+        meshes = []
         for geom in np.flatnonzero((model.geom_bodyid == part) & (model.geom_contype != 0)):
+            if model.geom_type[geom] == mujoco.mjtGeom.mjGEOM_MESH:
+                meshes.append(int(geom))
+                distance = mujoco.mj_rayMesh(model, data, int(geom), eye, ray)
+                if distance >= 0:
+                    distances.append(distance)
+                continue
             if model.geom_type[geom] not in (
                 mujoco.mjtGeom.mjGEOM_BOX,
                 mujoco.mjtGeom.mjGEOM_SPHERE,
@@ -627,6 +634,35 @@ def bind_image_anchors(
             )
             if distance >= 0:
                 distances.append(distance)
+        # A near silhouette miss may seed a repair, but keep the original failure
+        # and never count a neighbouring pixel as a measured intersection.
+        if meshes and not distances:
+            for radius in (1, 2, 3, 4):
+                for angle in np.arange(8) * np.pi / 4:
+                    pixel = uv + radius * np.array([np.cos(angle), np.sin(angle)])
+                    if np.any(pixel < 0) or np.any(pixel >= image_size):
+                        continue
+                    direction = rotations[index].T @ np.linalg.solve(
+                        intrinsics[index], np.r_[pixel, 1.0]
+                    )
+                    direction /= np.linalg.norm(direction)
+                    hits = [mujoco.mj_rayMesh(model, data, g, eye, direction) for g in meshes]
+                    depth = min((hit for hit in hits if hit >= 0), default=None)
+                    if depth is not None:
+                        event["proposed_point_local_m"] = event["point_local_m"]
+                        event["point_local_m"] = (
+                            data.xmat[part].reshape(3, 3).T
+                            @ (eye + depth * direction - data.xpos[part])
+                        ).tolist()
+                        event["image_anchor_binding"] = "estimated_nearby_mesh_intersection"
+                        event["image_anchor_offset_px"] = (pixel - uv).tolist()
+                        failed.append(event["event_id"])
+                        break
+                else:
+                    continue
+                break
+            if event["event_id"] in failed:
+                continue
         if not distances:
             event["image_anchor_binding"] = "observed_ray_misses_target_part"
             failed.append(event["event_id"])

@@ -1,5 +1,7 @@
 # Video2Sim
 
+See [RGB tabletop grasp calibration](mesh-grasp.md) for the optional O6 mesh profile.
+
 Video2Sim converts a human demonstration into a G1 + O6 simulation reference.
 Use the [unified pipeline](../pipeline.md) or start from existing media.
 

@@ -17,3 +17,15 @@ When a contact point can be localized, include an image_anchor on its event with
 time_s and uv_normalized [u, v] in [0, 1], measured from the top-left of the
 source image. Choose the point where the body surface and object surface meet,
 within the observed contact interval. Omit this field for occluded points.
+
+Each interval must satisfy 0 <= start_s < end_s <= duration_s. If a single
+isolated frame suggests a touch, record the uncertainty in the coverage notes.
+Do not create a zero-duration event or extend a touch into an unseen interval.
+Use one contact per effector and surface at a time. A hand holding a free
+object through lifting, lowering or changes of direction keeps one grasp or
+carry interval while contact persists. Record changes of direction in the
+object trajectory. Split intervals at actual detachments or changes of part.
+Use successive pull and push intervals for a mechanism or supported object
+that reverses direction under manipulation. Do not add an overlapping grasp
+constraint for the same physical contact. A release must reference an event
+whose kind is grasp or carry, with a hand effector and a distinct destination.

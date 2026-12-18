@@ -14,6 +14,19 @@ from .specification import validate
 PROMPT = Path(__file__).parents[1] / "prompts/scene.txt"
 
 
+def _with_asset_hints(instructions, config):
+    hints = config.get("asset_hints")
+    if not hints:
+        return instructions
+    return instructions + (
+        "\nThese are available static geometries, not evidence of events or poses. "
+        "If visible, use the exact object and part IDs and full dimensions supplied. "
+        "Retain the observed motion, estimate poses from images and use one centered "
+        "primitive on each listed part. Never output a mesh path. "
+        + json.dumps(hints, ensure_ascii=True)
+    )
+
+
 def sdk_query(instructions, payload, images, settings, client=None):
     from openai import OpenAI, OpenAIError
 
@@ -100,7 +113,7 @@ def analyze_contacts(prompt, images, duration, config, output, catalog=None, rep
             )
 
     result = request_validated(
-        contact_prompt.read_text(),
+        _with_asset_hints(contact_prompt.read_text(), config),
         {
             "task": prompt,
             "duration_s": duration,
@@ -130,7 +143,7 @@ def analyze(
         bind_scene(result, process, config.get("contact_minimum_confidence", 0.7))
 
     return request_validated(
-        PROMPT.read_text(),
+        _with_asset_hints(PROMPT.read_text(), config),
         {
             "task": prompt,
             "duration_s": duration,

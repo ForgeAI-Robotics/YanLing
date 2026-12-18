@@ -379,7 +379,10 @@ def install_reference_bin(root, obj):
     }
 
 
-def proposed(robot_xml, spec, times, body_motion, robot_qpos, output, *, measured_objects=None):
+def proposed(
+    robot_xml, spec, times, body_motion, robot_qpos, output, *, measured_objects=None,
+    mesh_bindings=None,
+):
     import mujoco
 
     from .specification import validate
@@ -396,6 +399,11 @@ def proposed(robot_xml, spec, times, body_motion, robot_qpos, output, *, measure
         if asset != "pedal_bin_real_reference" or len(matches) != 1:
             raise ValueError(f"Cannot bind measured asset {asset} to {name}")
         measured[name] = install_reference_bin(root, matches[0])
+    geometry = []
+    if mesh_bindings:
+        from .mesh_binding import bind_meshes
+
+        geometry = bind_meshes(root, mesh_bindings, output, scale)
     path = output / "scene.xml"
     ET.ElementTree(root).write(path, encoding="utf-8", xml_declaration=True)
     model = mujoco.MjModel.from_xml_path(str(path))
@@ -440,7 +448,8 @@ def proposed(robot_xml, spec, times, body_motion, robot_qpos, output, *, measure
     write_json(
         output / "asset_report.json",
         {
-            "method": "validated_director_primitives",
+            "method": "director_with_dataset_meshes" if geometry else "validated_director_primitives",
+            "dataset_meshes": geometry,
             "measured_objects": measured,
             "object_scale": scale,
             "source_ground_z": ground,

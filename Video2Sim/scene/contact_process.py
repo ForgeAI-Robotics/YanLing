@@ -72,7 +72,7 @@ def validate_process(value, duration, catalog=None):
         ):
             raise ValueError("Contact times/confidence must be finite numbers")
         if not 0 <= e["start_s"] < e["end_s"] <= duration + 0.1 or not 0 <= e["confidence"] <= 1:
-            raise ValueError("Invalid contact interval/confidence")
+            raise ValueError(f"Invalid contact {e.get('id')}. Expected 0 <= start < end <= {duration:.4f} s and confidence in [0,1], received {nums}")
         if (
             e["kind"] not in ("grasp", "touch", "support", "press", "push", "pull", "carry")
             or not e["evidence"].strip()
@@ -95,10 +95,15 @@ def validate_process(value, duration, catalog=None):
     for release in releases:
         grasp_id = identifier(release["grasp_event"])
         grasp = grasp_events.get(grasp_id)
+        if grasp is None:
+            raise ValueError(
+                f"Release references {grasp_id!r}. Only a grasp or carry event can be "
+                "released. Preserve a continuous hold across lifting and lowering a "
+                "free object. Omit the release if no such hold is visible."
+            )
         frame_time = release["time_s"]
         if (
-            not grasp
-            or grasp_id in seen_releases
+            grasp_id in seen_releases
             or not grasp["effector"].endswith("_hand")
             or release["destination"] not in names - {grasp["object"]}
             or not grasp["start_s"] < frame_time <= duration
