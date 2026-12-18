@@ -19,6 +19,37 @@ The interaction adapter consumes the structured human body, fingers, objects
 and scene from Text2Video. `--work` resumes a stage inside its run.
 `--scene-spec /absolute/scene.json` supplies an explicit scene proposal.
 
+## Batch RGB retargeting
+
+Create a JSON list with a unique ID, an existing video and a task prompt
+for each job. A job may also specify a Video2Sim scene configuration,
+including static mesh bindings. Resolve the video and configuration paths
+relative to the plan file. Use lowercase letters, digits, underscores and
+hyphens in IDs, starting with a letter or digit, up to 48 characters.
+
+```json
+[
+  {"id":"cup-01", "video":"clips/cup.mp4", "prompt":"Lift and replace the cup."},
+  {"id":"bottle-01", "video":"clips/bottle.mp4", "prompt":"Pick up the bottle and put it back.", "scene_config":"configs/bottle.json"}
+]
+```
+
+From the repository root, activate the usual model and director setup and
+choose physical GPU indices available on the host.
+
+```bash
+source environment/pipeline.sh
+python -m yanling.batch_retarget jobs.json --results results/rgb-batch --gpus 0 1
+```
+
+Each GPU runs one process at a time. Each clip follows the same search route
+as a single supplied video and stops after simulation. The batch starts no
+augmentation or training. Supply a new output directory. Each ID gets its own
+pipeline.log, job.json and results tree even when prompts match. The final
+runs.json lists run directories in input order. Failed or rejected jobs do
+not cancel later jobs. The command returns 2 if any job did not complete.
+Keep the original reference readiness decision when using any output.
+
 ## Reference review and motor evaluation
 
 The shipped configuration sets `replay.mode` to `reference`. A controller
