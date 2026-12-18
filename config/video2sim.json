@@ -34,6 +34,7 @@
     "enabled": true
   },
   "contact_calibration": true,
+  "upright_mesh_grasp": true,
   "augmentation_motor_check": true,
   "retarget": {
     "backend": "umr",

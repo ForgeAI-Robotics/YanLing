@@ -29,12 +29,7 @@ the human-to-G1 scale to the mesh and records both sizes in assets.json.
       "xyz_deg": [0, 0, 0]
     }
   ],
-  "contact_calibration": true,
-  "upright_mesh_grasp": {
-    "shift_x_m": 0.103,
-    "yaw_rad": -0.06,
-    "pitch_rad": 0.25
-  }
+  "contact_calibration": true
 }
 ```
 
@@ -42,10 +37,19 @@ Set replay.mode to reference. Use director.asset_hints to describe the
 available static geometry via object, part, size_m, shape and description.
 Do not include paths in hints. Alternatively, reuse an RGB-derived scene
 specification containing contact_process and the matching object IDs.
-Keep camera registration enabled. Omit upright_mesh_grasp for normal operation.
+Keep camera registration enabled. Automatic calibration is on by default
+for eligible RGB reference replays, including older configurations that
+omit the key. Set `"upright_mesh_grasp": false` to disable it. A missing
+or ambiguous grasp follows the general contact path. Native animation
+and motor replay keep their existing behavior.
 
-These placement and hand orientation parameters were selected on this
-clip. The coordinate convention assumes a forward approach along +X.
+The default forward shift moves the object toward the support origin
+along +X by at most 0.103 m, with no shift if it already reaches that
+depth. The default yaw of -0.06 rad and pitch of 0.25 rad were selected
+on this clip. A configuration object can override any of these parameters,
+for example `"upright_mesh_grasp": {"shift_x_m": 0, "pitch_rad": 0.2}`.
+An explicit shift bypasses automatic placement. The coordinate convention
+assumes a forward approach along +X.
 The translation moves the object reference before simulation. Recheck
 table support and clearance after changing placement. The feature requires
 observed left-hand grasps with directly intersecting image rays, an explicit

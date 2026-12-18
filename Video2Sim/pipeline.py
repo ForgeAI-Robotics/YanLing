@@ -32,7 +32,10 @@ def _run(
     os.environ["CUDA_VISIBLE_DEVICES"] = str(gpu)
     bundle = ingest(route, source, prompt=prompt, name=name)
     config = Path(config or ROOT / "config/video2sim.json").resolve()
+    from .retargeting.mesh_grasp import resolve_profile
+
     settings = json.loads(config.read_text())
+    lift_profile = resolve_profile(settings)
     resources = {k: (ROOT / v).resolve() for k, v in settings["models"].items()}
     robot = (ROOT / settings["robot"]).resolve()
     motor_weights = None
@@ -557,10 +560,14 @@ def _run(
             q[0] if stance is None else stance,
         )
         model, q = relocate(p / "scene.xml", model, q, {}, layout=layout)
-        lift_profile = settings.get("upright_mesh_grasp")
         lifts = None
-        if (lift_profile and route != "interaction" and mode == "reference"
-                and settings.get("contact_calibration") and not native_grasp):
+        if (
+            lift_profile is not None
+            and route != "interaction"
+            and mode == "reference"
+            and settings.get("contact_calibration")
+            and not native_grasp
+        ):
             from .retargeting.mesh_grasp import observed_lifts
 
             lifts = observed_lifts(model, q, times, events, process, motion["hand_observed"])
@@ -1147,7 +1154,7 @@ def _run(
             "repair": settings.get("repair", {}),
             "quality_limits": settings["replay"],
             "contact_placement_revision": 4,
-            "upright_mesh_grasp": settings.get("upright_mesh_grasp"),
+            "upright_mesh_grasp": lift_profile,
             "mesh_bindings": settings.get("mesh_bindings", []),
             "contact_calibration": settings.get("contact_calibration", False),
         },

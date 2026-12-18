@@ -5,7 +5,7 @@ import unittest
 import numpy as np
 
 from Video2Sim.retargeting.contacts import bind_image_anchors
-from Video2Sim.retargeting.mesh_grasp import observed_lifts
+from Video2Sim.retargeting.mesh_grasp import _forward_shift, observed_lifts, resolve_profile
 from Video2Sim.simulation.tabletop import audit_return
 
 SCENE = """
@@ -69,7 +69,19 @@ class MeshGraspTests(unittest.TestCase):
         self.assertEqual(missed, ["lift"])
         self.assertNotIn("image_anchor_offset_px", far)
 
-    def test_opt_in_requires_confirmed_grasp_and_release(self):
+    def test_default_profile_and_overrides(self):
+        defaults = resolve_profile({})
+        self.assertEqual(defaults, resolve_profile({"upright_mesh_grasp": True}))
+        self.assertIsNone(resolve_profile({"upright_mesh_grasp": False}))
+        custom = resolve_profile({"upright_mesh_grasp": {"shift_x_m": 0.0}})
+        self.assertEqual(custom["pitch_rad"], defaults["pitch_rad"])
+        lifts = [dict(self.event, tabletop_release=self.release)]
+        for x, expected in [(0.025, 0.0), (-0.04, 0.04), (-0.2, 0.103)]:
+            self.q[0, 0] = x
+            self.assertAlmostEqual(_forward_shift(self.m, self.q, lifts, defaults), expected)
+            self.assertEqual(_forward_shift(self.m, self.q, lifts, custom), 0.0)
+
+    def test_automatic_grasp_requires_confirmed_grasp_and_release(self):
         feet = [
             {
                 "target_body": 0,

@@ -10,6 +10,28 @@ from scipy.spatial.transform import Rotation
 from .grasp import DIGITS
 
 
+def resolve_profile(settings):
+    """Default to automatic placement, retaining numeric overrides from older runs."""
+    profile = settings.get("upright_mesh_grasp", True)
+    if profile is False or profile is None:
+        return None
+    if profile is True:
+        profile = {}
+    if not isinstance(profile, dict):
+        raise TypeError("upright_mesh_grasp requires a boolean or calibration settings")
+    return {"yaw_rad": -0.06, "pitch_rad": 0.25, **profile}
+
+
+def _forward_shift(model, q, lifts, settings):
+    """Avoid translating past the support center when the start pose is already aligned."""
+    if "shift_x_m" in settings:
+        return float(settings["shift_x_m"])
+    table = model.body("object_" + lifts[-1]["tabletop_release"]["destination"])
+    root = model.body_weldid[lifts[0]["target_body"]]
+    addr = model.jnt_qposadr[model.body_jntadr[root]]
+    return float(np.clip(table.pos[0] - q[0, addr], 0.0, 0.103))
+
+
 def _motors(m, side):
     names = ["thumb_cmc_yaw", "thumb_cmc_pitch"] + [f"{digit}_mcp_pitch" for digit in DIGITS[1:]]
     return np.array([m.joint(f"{side}_o6_{name}").id for name in names])
@@ -325,7 +347,7 @@ def calibrate(m, q, times, events, lifts, settings):
     from .balance import audit
     from .clearance import project_idle_arms
 
-    shift = float(settings["shift_x_m"])
+    shift = _forward_shift(m, q, lifts, settings)
     yaw = float(settings["yaw_rad"])
     pitch = float(settings["pitch_rad"])
     if not (abs(shift) <= 0.18 and abs(yaw) <= 0.55 and 0 <= pitch <= 0.5):
