@@ -5,8 +5,8 @@ import unittest
 import numpy as np
 
 from Video2Sim.retargeting.contacts import bind_image_anchors
-from Video2Sim.retargeting.mesh_grasp import _placement, observed_lifts, resolve_profile
-from Video2Sim.simulation.tabletop import audit_return
+from Video2Sim.retargeting.mesh_grasp import _flat_mesh, _placement, observed_lifts, resolve_profile
+from Video2Sim.simulation.tabletop import audit_return, configure_support
 
 SCENE = """
 <mujoco>
@@ -153,6 +153,47 @@ class MeshGraspTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             _placement(model, q, lifts, points, 7, {}, [0.85, 0.21])
 
+    def test_right_hand_uses_its_own_observations_and_wrist(self):
+        import mujoco as mj
+
+        model = mj.MjModel.from_xml_string(SCENE.replace("left_o6_", "right_o6_"))
+        feet = [
+            {"target_body": 0, "effector": side + "_foot", "kind": "support", "start_frame": 0, "end_frame": 31}
+            for side in ("left", "right")
+        ]
+        grip = dict(self.ray(0.5)[0], effector="right_hand")
+        process = {"releases": [self.release]}
+        obs = np.zeros((len(self.t), 2), bool)
+        obs[:, 1] = True
+
+        def detect(visible):
+            return observed_lifts(model, self.q, self.t, [*feet, grip], process, visible)
+
+        self.assertTrue(detect(obs))
+        self.assertIsNone(detect(~obs))
+        self.q[:, 16] = 1.0
+        self.assertIsNone(detect(obs))
+
+    def test_flat_hull_uses_resting_orientation(self):
+        import mujoco as mj
+
+        model = mj.MjModel.from_xml_string(SCENE.replace(".02 .022 .05", ".015 .022 .08"))
+        geom = model.body_geomadr[self.obj]
+        pose = model.qpos0.copy()
+        self.assertIsNone(_flat_mesh(model, pose, geom))
+        pose[3:7] = np.array([1, 0, 1, 0]) / np.sqrt(2)
+        angle, length = _flat_mesh(model, pose, geom)
+        self.assertAlmostEqual(angle, 0, places=5)
+        self.assertAlmostEqual(length, 0.16, places=5)
+
+    def test_only_static_support_is_stiffened(self):
+        before = self.m.geom_solref.copy()
+        configure_support(self.m, "table")
+        self.assertAlmostEqual(self.m.geom_solref[0, 0], 0.003)
+        np.testing.assert_array_equal(self.m.geom_solref[1:], before[1:])
+        with self.assertRaises(ValueError):
+            configure_support(self.m, "item")
+
     def test_transverse_grasp_needs_observed_opening_without_release(self):
         import mujoco as mj
 
@@ -223,6 +264,13 @@ class MeshGraspTests(unittest.TestCase):
         result = audit_return(self.m, self.q, self.t, [inferred], report)
         self.assertFalse(result["source_release_observed"])
         self.assertTrue(result["passed"])
+        horizontal = self.q.copy()
+        horizontal[:, 3:7] = np.array([1, 0, 1, 0]) / np.sqrt(2)
+        tilt = audit_return(self.m, horizontal, self.t, [inferred], report)["final_tilt_deg"]
+        self.assertAlmostEqual(tilt, 0, places=5)
+        horizontal[-1, 3:7] = [1, 0, 0, 0]
+        tilt = audit_return(self.m, horizontal, self.t, [inferred], report)["final_tilt_deg"]
+        self.assertAlmostEqual(tilt, 90, places=5)
         floating = self.q.copy()
         floating[5, 2] += 0.04
         self.assertFalse(check(floating))
@@ -297,8 +345,19 @@ class MeshGraspTests(unittest.TestCase):
             self.assertEqual(query.call_args.kwargs["images"], images[-3:])
             self.assertIs(review("existing", updated), updated)
             self.assertEqual(query.call_count, 1)
+            right = {
+                **process,
+                "events": [dict(process["events"][0], effector="right_hand")],
+                "coverage": {
+                    **process["coverage"],
+                    "left_hand": process["coverage"]["right_hand"],
+                    "right_hand": {"status": "observed", "evidence": "Right hand visible"},
+                },
+            }
+            self.assertTrue(review("right", right)["releases"])
+            self.assertEqual(query.call_count, 2)
             query.return_value = dict(result, verdict="uncertain")
             self.assertIs(review("uncertain"), process)
             query.return_value = dict(result, confirmation_frame="a.jpg")
             self.assertIs(review("wrong"), process)
-            self.assertEqual(query.call_count, 3)
+            self.assertEqual(query.call_count, 4)

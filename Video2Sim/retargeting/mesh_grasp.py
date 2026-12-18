@@ -1,4 +1,4 @@
-"""Contact-conditioned O6 calibration for observed upright pick-and-return motions."""
+"""Contact-conditioned O6 calibration for observed tabletop pick-and-return motions."""
 
 import itertools
 
@@ -51,6 +51,9 @@ def _grip(m, pose, side, geom, addr, nominal, preload, pitch):
     palm = d.xpos[hand].copy()
     axes = d.xmat[hand].reshape(3, 3).copy()
     basis = np.array([[0.0, 0.0, 1.0], [-1.0, 0.0, 0.0], [0.0, -1.0, 0.0]])
+    if side == "right":
+        mirror = np.diag([1, -1, 1])
+        basis = mirror @ basis @ mirror
     basis = Rotation.from_euler("y", pitch).as_matrix() @ basis
     d.qpos[addr + 3 : addr + 7] = Rotation.from_matrix(axes @ basis.T).as_quat(scalar_first=True)
     groups = [m.body(m.geom_bodyid[g]).name for g in range(m.ngeom)]
@@ -96,8 +99,8 @@ def _grip(m, pose, side, geom, addr, nominal, preload, pitch):
     return fit.x, basis, residual(fit.x)
 
 
-def _overhand_shape(m, pose, geom):
-    """Check the actual collision hull in G1 coordinates for a transverse pinch."""
+def _mesh_offsets(m, pose, geom):
+    """Express mesh vertices relative to the geom centre along world axes."""
     import mujoco as mj
 
     d = mj.MjData(m)
@@ -106,11 +109,61 @@ def _overhand_shape(m, pose, geom):
     mesh = m.geom_dataid[geom]
     start = m.mesh_vertadr[mesh]
     vertices = m.mesh_vert[start : start + m.mesh_vertnum[mesh]]
-    x, y, z = np.ptp(vertices @ d.geom_xmat[geom].reshape(3, 3).T, axis=0)
+    return vertices @ d.geom_xmat[geom].reshape(3, 3).T
+
+
+def _overhand_shape(m, pose, geom):
+    x, y, z = np.ptp(_mesh_offsets(m, pose, geom), axis=0)
     return bool(0.025 <= x <= 0.045 and 0.065 <= y <= 0.105 and 0.04 <= z <= 0.065)
 
 
-def _pinch(m, pose, side, geom, addr, rotation):
+def _flat_mesh(m, pose, geom):
+    """Estimate the horizontal long axis of a low resting mesh in world coordinates."""
+    xyz = _mesh_offsets(m, pose, geom)
+    if not 0.022 <= np.ptp(xyz[:, 2]) <= 0.038:
+        return None
+    axes = np.linalg.eigh(np.cov(xyz[:, :2].T))[1]
+    width, length = np.ptp(xyz[:, :2] @ axes, axis=0)
+    if not (0.025 <= width <= 0.06 and 0.073 <= length <= 0.185):
+        return None
+    angle = np.arctan2(axes[1, 1], axes[0, 1])
+    return float((angle + np.pi / 2) % np.pi - np.pi / 2), float(length)
+
+
+def _settle(m, pose, addr, support):
+    """Find a stable initial support pose before planning a pinch on a tapered hull."""
+    from copy import copy
+
+    import mujoco as mj
+
+    from ..simulation.tabletop import configure_support
+
+    model = copy(m)
+    configure_support(model, support)
+    model.opt.timestep = 1 / 1200
+    d = mj.MjData(model)
+    initial = pose.copy()
+    # Keep the robot away from the tabletop during this object-only preparation.
+    root = model.body_jntadr[model.body("pelvis").id]
+    if root < 0 or model.jnt_type[root] != mj.mjtJoint.mjJNT_FREE:
+        raise ValueError("Expected a floating G1 pelvis")
+    initial[model.jnt_qposadr[root]] -= 3.0
+    joint = int(np.flatnonzero(model.jnt_qposadr == addr)[0])
+    dof = model.jnt_dofadr[joint]
+    d.qpos[:] = initial
+    for _ in range(600):
+        mj.mj_step(model, d)
+        d.qpos[:addr] = initial[:addr]
+        d.qvel[:dof] = 0
+    state = d.qpos[addr : addr + 7].copy()
+    if np.linalg.norm(state[:3] - pose[addr : addr + 3]) > 0.01:
+        raise ValueError("No nearby stable support pose for the mesh")
+    # Offset most of the 50 micrometre seating correction for this pre-settled pose.
+    state[2] += 0.000045
+    return state
+
+
+def _pinch(m, pose, side, geom, addr, rotation, *, offset=None, preload=0.0018):
     """Register the mesh between opposing distal pads and fit the coupled O6 joints."""
     import mujoco as mj
 
@@ -126,7 +179,8 @@ def _pinch(m, pose, side, geom, addr, rotation):
     hand = m.body(side + "_o6_hand_base_link").id
     motors = _motors(m, side)
     # O6 nominal horizontal reach and vertical clearance in the approach frame.
-    offset = rotation.T @ np.array([0.102, 0, -0.079])
+    if offset is None:
+        offset = rotation.T @ np.array([0.102, 0, -0.079])
     axes = d.xmat[hand].reshape(3, 3)
     d.qpos[addr : addr + 3] = d.xpos[hand] + axes @ offset
     obj = Rotation.from_quat(pose[addr + 3 : addr + 7], scalar_first=True)
@@ -144,7 +198,7 @@ def _pinch(m, pose, side, geom, addr, rotation):
                 if other in pads:
                     j = pads.index(other)
                     gaps[j] = min(gaps[j], ct.dist)
-        return np.r_[gaps + 0.0018, 0.02 * (values[0] - seed[0]), 0.001 * (values - seed)]
+        return np.r_[gaps + preload, 0.02 * (values[0] - seed[0]), 0.001 * (values - seed)]
 
     fit = least_squares(
         residual, seed, bounds=m.jnt_range[motors].T, diff_step=1e-4, max_nfev=32
@@ -220,11 +274,11 @@ def _ramp(u):
     return u * u * (3 - 2 * u)
 
 
-def _hand_path(m, q):
+def _hand_path(m, q, side="left"):
     """Estimate the grasp centre from the retargeted O6 wrist, before contact IK."""
     import mujoco as mj
 
-    hand = m.body("left_o6_hand_base_link").id
+    hand = m.body(side + "_o6_hand_base_link").id
     data = mj.MjData(m)
     points = []
     for row in q:
@@ -244,7 +298,7 @@ def _excursion(points, times, event):
 
 
 def _placement(m, q, events, points, addr, settings, pinch_xy=None):
-    """Register once within the standing left-arm workspace. Check actual table contact."""
+    """Register once within the standing arm workspace. Check actual table contact."""
     import mujoco as mj
 
     start = events[0]["start_frame"]
@@ -255,7 +309,10 @@ def _placement(m, q, events, points, addr, settings, pinch_xy=None):
         target[:2] = pinch_xy
     else:
         pelvis = q[start, :2]
-        target[:2] = np.clip(points[start, :2], pelvis + [0.345, 0.12], pelvis + [0.42, 0.235])
+        sign = 1 if events[0]["effector"] == "left_hand" else -1
+        direction = np.array([1, sign])
+        delta = (points[start, :2] - pelvis) * direction
+        target[:2] = pelvis + direction * np.clip(delta, [0.345, 0.12], [0.42, 0.235])
     if not np.isfinite(target).all() or (
         "shift_x_m" in settings and np.linalg.norm(target[:2] - q[0, addr : addr + 2]) > 0.18
     ):
@@ -302,24 +359,53 @@ def _solve(m, source, times, events, settings, supports):
         extra_flexion = 0.012
         q[:, 2] -= extra_flexion
         q = _stance(m, q, supports)
-    points = _hand_path(m, q)
+    points = _hand_path(m, q, side)
     geom = int(np.flatnonzero((m.geom_bodyid == body) & (m.geom_contype != 0))[0])
     # A flatter wrist and higher grasp keep the little finger clear on short meshes.
     pinch = events[-1].get("overhand_pinch", False)
+    flat = _flat_mesh(m, q[0], geom) if pinch else None
     short = not pinch and m.geom_size[geom, 2] < 0.045
     yaw = float(settings["yaw_rad"])
     pitch = settings["pitch_rad"]
     default_pitch = 0.30 if pinch else (0.05 if short else 0.25)
+    if flat:
+        default_pitch = 0.27
+    elif side == "right" and not pinch and m.geom_size[geom, 2] > 0.055:
+        default_pitch = 0.28
     pitch = default_pitch if pitch is None else float(pitch)
     if not (abs(yaw) <= 0.55 and 0 <= pitch <= 0.5):
         raise ValueError("Tabletop wrist angles exceed the supported range")
     motors = _motors(m, side)
+    if side == "right":
+        yaw = -yaw
     obs = q[:, m.jnt_qposadr[motors]]
     pinch_xy = None
-    if pinch:
+    if flat:
+        angle, length = flat
+        long = length > 0.12
+        if long:
+            rest = _settle(m, source[0], addr, events[-1]["tabletop_support"])
+            q[:, addr + 2 : addr + 7] = rest[2:]
+        yaw = 0.0 if long else (-np.pi / 2 if side == "left" else np.pi / 2)
+        turn = Rotation.from_euler("z", yaw - angle + np.pi / 2 + (np.pi if side == "left" else 0))
+        obj = Rotation.from_quat(q[0, addr + 3 : addr + 7], scalar_first=True)
+        q[:, addr + 3 : addr + 7] = (turn * obj).as_quat(scalar_first=True)
+        wrist = Rotation.from_euler("y", np.pi / 2 + pitch)
+        rotation = (Rotation.from_euler("z", yaw) * wrist).as_matrix()
+        depth = 0.080 if long else 0.087
+        offset = wrist.inv().apply([0.102, 0, -depth])
+        pinch_xy, fit, residual = _pinch(
+            m, q[start], side, geom, addr, rotation, offset=offset, preload=0.002
+        )
+        direction = np.array([1, 1 if side == "left" else -1])
+        delta = (pinch_xy - q[start, :2]) * direction
+        pinch_xy = q[start, :2] + direction * np.clip(delta, [0.32, 0.125], [0.425, 0.24])
+    elif pinch:
         yaw = 0.0
         rotation = Rotation.from_euler("y", np.pi / 2 + pitch).as_matrix()
         pinch_xy, fit, residual = _pinch(m, q[start], side, geom, addr, rotation)
+        if side == "right":
+            pinch_xy = np.minimum(pinch_xy, q[start, :2] + [0.425, -0.13])
     else:
         fit, basis, residual = _grip(
             m, q[start], side, geom, addr, np.median(obs[start:stop], axis=0), 0.002, pitch
@@ -333,22 +419,36 @@ def _solve(m, source, times, events, settings, supports):
         peak = np.clip(u[dz.argmax()], 0.4, 0.6)
         # Allow the pads to load before rising and the base to settle before opening.
         envelope = _ramp(np.minimum((u - 0.08) / (peak - 0.08), (0.9 - u) / (0.9 - peak)))
-        rise[event["start_frame"] : event["end_frame"]] = np.clip(dz.max(), 0.055, 0.175) * envelope
+        height = np.clip(dz.max(), 0.055, 0.175)
+        if side == "right":
+            height = np.minimum(height, 0.14)
+        if flat:
+            envelope = _ramp(np.minimum((u - 0.06) / (peak - 0.06), (0.91 - u) / (0.91 - peak)))
+            height = np.clip(dz.max(), 0.045, 0.10 if side == "left" else 0.075)
+        rise[event["start_frame"] : event["end_frame"]] = height * envelope
     pos[:, 2] += rise
     if short:
         pos[:, 2] += 0.009 - 0.003 * _ramp((times - times[stop] + 0.21) / 0.18)
     phase = np.minimum(times - times[start], times[stop] - times)
     closed = _ramp(1 + phase / 0.23)
     opened = fit[:6] * np.array([0.79, 0.12, 0.46, 0.46, 0.46, 0.46])
-    if pinch:
+    if flat:
+        opened = np.maximum(
+            [1.26, 0.10, 0.18, 0.18, 0.18, 0.18],
+            fit[:6] - [0, 0.064, 0.15, 0.15, 0.15, 0.15],
+        )
+    elif pinch:
         opened = np.array([1.26, 0.25, 0.37, 0.37, 0.37, 0.37])
     _couple(m, q, motors, opened + closed[:, None] * (fit[:6] - opened))
     # Keep the palm over the support while the coupled fingers unload.
-    if pinch:
+    if flat:
+        pos[:, 2] += 0.046 * _ramp((-phase - np.where(times > times[stop], 0.065, 0.04)) / 0.20)
+    elif pinch:
         pos[:, 2] += 0.062 * _ramp((-phase - np.where(times > times[stop], 0.115, 0.07)) / 0.25)
     else:
         dwell = np.where(times > times[stop], 0.16, 0.065)
-        pos += _ramp((-phase - dwell) / 0.24)[:, None] * np.array([-0.045, 0.095, 0.04])
+        retreat = np.array([-0.045, 0.095 if side == "left" else -0.095, 0.04])
+        pos += _ramp((-phase - dwell) / 0.24)[:, None] * retreat
     _follow(m, q, side, pos, np.tile(rotation, (len(q), 1, 1)))
     # Nominal proxy for kinematic clearance/load diagnostics only. The physics
     # integrator initializes the free joint once and targets only the robot.
@@ -358,6 +458,8 @@ def _solve(m, source, times, events, settings, supports):
     return q, {
         "object_motion": "free_in_physics_hand_proxy_in_reference",
         "initial_center_m": center.tolist(),
+        "initial_quaternion_wxyz": q[0, addr + 3 : addr + 7].tolist(),
+        "flat_pinch": bool(flat),
         "placement_source": "manual" if "shift_x_m" in settings else placement,
         "extra_pelvis_lowering_m": extra_flexion,
         "image_anchor_bindings": [e["image_anchor_binding"] for e in events],
@@ -417,9 +519,9 @@ def _stance(m, q, supports):
 
 
 def observed_lifts(m, q, times, events, process, observed):
-    """Recognize one continuous left grip with no intervening observed release.
+    """Recognize one continuous single-hand grip with no intervening observed release.
 
-    The calibrated frame convention is G1 facing +X, left palm facing -Y.
+    The calibrated frame convention is G1 facing +X, left side at +Y.
     A missed pixel ray remains unverified. A corroborated grasp may still
     seed a physical attempt. Never convert push/pull evidence into a grasp.
     """
@@ -453,10 +555,15 @@ def observed_lifts(m, q, times, events, process, observed):
         if np.any(np.ptp(xyz, axis=0) > [0.10, 0.10, 0.018]) or np.max(xyz, axis=0)[2] > 0.06:
             return None
     body = lifts[0]["target_body"]
+    effector = lifts[0]["effector"]
+    if effector not in ("left_hand", "right_hand"):
+        return None
+    side = effector.split("_")[0]
+    column = int(side == "right")
     for e in lifts:
         if (
             e["target_body"] != body
-            or e["effector"] != "left_hand"
+            or e["effector"] != effector
             or e.get("kind") not in ("grasp", "carry")
             or e.get("status") != "observed"
             or e.get("image_anchor_binding")
@@ -470,7 +577,7 @@ def observed_lifts(m, q, times, events, process, observed):
             or e["end_frame"] >= len(times)
         ):
             return None
-        coverage = observed[e["start_frame"] : e["end_frame"], 0].mean()
+        coverage = observed[e["start_frame"] : e["end_frame"], column].mean()
         if coverage < 0.75 or e["image_anchor_binding"] != "measured_ray_intersection":
             evidence = (process or {}).get("coverage", {}).get(e["effector"], {})
             if (
@@ -525,17 +632,18 @@ def observed_lifts(m, q, times, events, process, observed):
         or not np.allclose(m.body_quat[body], [1, 0, 0, 0])
     ):
         return None
-    # Reject assemblies and shapes outside the tested upright power-grasp envelope.
+    # Reject assemblies and shapes outside the tested compact mesh envelope.
     if np.count_nonzero((m.body_weldid[m.geom_bodyid] == root) & (m.geom_contype != 0)) != 1:
         return None
     size = m.geom_size[geoms[0]]
     if not (0.014 <= size[0] <= size[1] <= 0.038 and 0.035 <= size[2] <= 0.12):
         return None
     a = m.jnt_qposadr[j]
-    pinch = _overhand_shape(m, q[0], geoms[0])
+    flat = _flat_mesh(m, q[0], geoms[0])
+    pinch = flat is not None or _overhand_shape(m, q[0], geoms[0])
     if not pinch and (not releases or abs(q[0, a + 3]) < 0.94):
         return None
-    points = _hand_path(m, q)
+    points = _hand_path(m, q, side)
     if any(_excursion(points, times, e)[1].max() < 0.015 for e in lifts):
         return None
     if pinch:
@@ -545,11 +653,11 @@ def observed_lifts(m, q, times, events, process, observed):
         if not releases:
             # The observed hand must actually relax after the lift. Occluded
             # separation can never justify opening a continuously closed hand.
-            if not observed[stop + 1 :, 0].any():
+            if not observed[stop + 1 :, column].any():
                 return None
-            fingers = m.jnt_qposadr[_motors(m, "left")[2:]]
+            fingers = m.jnt_qposadr[_motors(m, side)[2:]]
             grasp = q[start : stop + 1, fingers].mean(axis=1)
-            tail = q[stop + 1 :, fingers][observed[stop + 1 :, 0].astype(bool)]
+            tail = q[stop + 1 :, fingers][observed[stop + 1 :, column].astype(bool)]
             if np.median(grasp) - np.median(tail.mean(axis=1)) < 0.08:
                 return None
         lifts[-1].update(overhand_pinch=True, tabletop_support=support)
@@ -566,16 +674,19 @@ def calibrate(m, q, times, events, lifts, settings):
     supports = {e["effector"]: e["point_local_m"] for e in events if not e["target_body"]}
     result, fit = _solve(m, q, times, lifts, settings, supports)
     fit["unobserved_feet"] = sorted({"left_foot", "right_foot"} - set(supports))
-    # Keep the task arm protected during the observed grip adjustments.
-    continuous = dict(lifts[0], end_frame=lifts[-1]["end_frame"])
+    # Preserve the task arm throughout approach, grip and withdrawal.
+    continuous = dict(lifts[0], start_frame=0, end_frame=len(times))
     # A local projection can trap the idle hand below the table. Retry with
     # bounded outward shoulder rotation, keeping the task arm unchanged.
-    shoulder = m.joint("right_shoulder_roll_joint")
+    side = lifts[0]["effector"].split("_")[0]
+    idle = "right" if side == "left" else "left"
+    shoulder = m.joint(idle + "_shoulder_roll_joint")
     col = shoulder.qposadr[0]
     best = None
     for offset in (0.0, 0.2, 0.3):
         candidate = result.copy()
-        candidate[:, col] = np.clip(candidate[:, col] - offset, *shoulder.range)
+        outward = offset if idle == "left" else -offset
+        candidate[:, col] = np.clip(candidate[:, col] + outward, *shoulder.range)
         corrected, clearance = project_idle_arms(m, candidate, times, [continuous])
         depth = min(clearance["minimum_after_m"], clearance["minimum_midpoint_m"])
         if best is None or depth > best[0]:
@@ -583,6 +694,18 @@ def calibrate(m, q, times, events, lifts, settings):
         if depth >= -0.0002:
             break
     _, result, clearance, fit["idle_shoulder_offset_rad"] = best
+    idle_columns = [
+        m.jnt_qposadr[j]
+        for j in range(m.njnt)
+        if m.joint(j).name.startswith((idle + "_shoulder_", idle + "_elbow_", idle + "_wrist_"))
+    ]
+    if len(result) > 2 and idle_columns:
+        dt = np.median(np.diff(times))
+        accel = np.max(np.abs(np.diff(result[:, idle_columns], n=2, axis=0))) / dt**2
+        if accel > 30:
+            result[:, idle_columns] = gaussian_filter1d(result[:, idle_columns], 0.10 / dt, axis=0)
+            result, clearance = project_idle_arms(m, result, times, [continuous])
+
     data = mj.MjData(m)
     body = lifts[0]["target_body"]
     errors = []
@@ -600,7 +723,7 @@ def calibrate(m, q, times, events, lifts, settings):
                     ct.pos
                     for ct in data.contact
                     if body in m.geom_bodyid[ct.geom]
-                    and any(m.body(b).name.startswith("left_o6_") for b in m.geom_bodyid[ct.geom])
+                    and any(m.body(b).name.startswith(side + "_o6_") for b in m.geom_bodyid[ct.geom])
                 ]
                 residual.append(min((np.linalg.norm(pt - target) for pt in contacts), default=0.1))
             else:

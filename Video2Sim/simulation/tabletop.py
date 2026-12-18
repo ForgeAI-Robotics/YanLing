@@ -3,6 +3,17 @@
 import numpy as np
 
 
+def configure_support(model, support):
+    """Limit soft settling through a thin, fixed tabletop."""
+    table = model.body("object_" + support).id
+    if model.body_weldid[table] != 0:
+        raise ValueError("Overhand pickup requires a static support")
+    ids = np.flatnonzero(model.body_rootid[model.geom_bodyid] == table)
+    ids = ids[model.geom_solref[ids, 0] > 0.003]
+    model.geom_solref[ids, 0] = 0.003
+    model.geom_solmix[ids] = 1000
+
+
 def audit_return(model, states, times, events, report):
     """Require a physical lift in each phase and visible detachment after placement."""
     import mujoco as mj
@@ -26,6 +37,8 @@ def audit_return(model, states, times, events, report):
                 others.add(int(b if a == obj else a))
         supported.append(any(model.body_rootid[b] == table for b in others))
         touching.append(any(model.body(b).name.startswith(side + "_o6_") for b in others))
+        if not positions:
+            initial_axis = data.xmat[obj].reshape(3, 3)[:, 2].copy()
         positions.append(data.xpos[obj].copy())
     positions = np.asarray(positions)
     height = positions[:, 2]
@@ -34,7 +47,8 @@ def audit_return(model, states, times, events, report):
     before = positions[:first] - positions[0]
     drift = float(np.linalg.norm(before, axis=1).max(initial=0.0))
     clean_start = bool(first and all(supported[:first]) and drift <= 0.003)
-    tilt = float(np.degrees(np.arccos(np.clip(data.xmat[obj, 8], -1, 1))))
+    axis = data.xmat[obj].reshape(3, 3)[:, 2]
+    tilt = float(np.degrees(np.arccos(np.clip(initial_axis @ axis, -1, 1))))
     lifts = []
     sample = {s["frame"]: s for s in report["held_samples"] if s["effector"] == final["effector"]}
     for event in events:

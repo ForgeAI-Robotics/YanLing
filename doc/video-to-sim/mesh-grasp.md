@@ -1,8 +1,9 @@
 # RGB tabletop grasp calibration
 
-This experimental profile covers a standing G1 with an O6 left hand lifting
-and returning one upright compact mesh. Development used synthetic monocular GRAB
-bottle, cup and camera clips. The profile preserves observed event windows and adapts
+This experimental profile covers a standing G1 using either O6 hand to lift
+and return one compact mesh. Development used synthetic monocular GRAB clips
+of bottles, cups, cameras, mice, toothpaste tubes and stemmed glasses.
+The profile preserves observed event windows and adapts
 the wrist and fingers to O6. Repeated lifts share one grip if there is no
 confirmed intermediate release. The method cannot establish exact monocular
 metric pose or recover hidden changes in finger contact.
@@ -46,7 +47,7 @@ and motor replay keep their existing behavior.
 ## Evidence and placement
 
 The initial RGB analysis records separation onto a supporting surface as
-well as release into a container. For an observed left grasp of a cylinder
+well as release into a container. For an observed single-hand grasp of a cylinder
 with a single candidate support, an image anchor and no release, the scene
 director may request one additional review of the last three samples. This
 requires asset hints and confidence of at least 0.9. Only a confirmed gap
@@ -66,7 +67,8 @@ pad by at most 30 mm and retries unreachable stances once with the pelvis
 
 Automatic registration derives horizontal placement from the G1 hand.
 The upright profile uses the wrist-derived grip centre within the standing
-reach envelope. The transverse profile uses the midpoint between the thumb
+reach envelope, reflected about the sagittal plane for the right hand.
+The transverse profile uses the midpoint between the thumb
 pad and the centroid of the other four distal pads at grasp onset. Both
 keep the source support height and orientation, seat the mesh by 0.05 mm
 and check shallow support contact. An explicit shift_x_m retains the older
@@ -82,6 +84,16 @@ remains unchanged. The simulator must demonstrate placement and detachment
 by the end of the clip. Check tabletop_return.source_release_observed to
 distinguish this reconstruction from an annotated release.
 
+Low resting meshes use the principal horizontal axis of the collision
+vertices. The solver checks for a thickness of 22–38 mm, width of 25–60 mm
+and length of 73–185 mm in addition to the compact mesh checks. It rotates
+the initial mesh on the support to place the narrow dimension across the
+opposing pads. For lengths above 120 mm a half-second settling simulation
+with the robot out of reach estimates the initial resting orientation and
+height. The planner rejects displacements above 10 mm and rechecks contact
+at the new location. This changes the initial placement and may differ
+from the image. The grip solver and replay use the same static support settings.
+
 For these overhand candidates, MuJoCo limits positive support contact
 time constants to 3 ms and weights modified support geoms with solmix 1000
 to avoid settling through thin surfaces. This is a simulation assumption.
@@ -91,7 +103,9 @@ reproduce this contact setting.
 
 The planner discards the object's proposed poses after frame zero. The
 vertical wrist excursion supplies the peak time and a bounded lift amplitude
-of 55 to 175 mm. The nominal object path in reference.npz is a hand-derived
+of 55 to 175 mm (140 mm maximum on the right). Low meshes use
+45–100 mm on the left and 45–75 mm on the right.
+The nominal object path in reference.npz is a hand-derived
 proxy for kinematic diagnostics. Use the integrated physical trajectory
 for object motion. MuJoCo receives the initial free pose and robot targets
 without a grasp weld or subsequent object pose writes.
@@ -111,11 +125,19 @@ before hand contact. Each grasp interval needs a rise above 25 mm
 with the object clear of the support and at least 90% of sampled frames
 loading the thumb and one or more opposing fingers. The object must
 touch the hand at the peak, return to support while still in contact
-before the next lift or final detachment, and finish upright on that support.
+before the next lift or final detachment, and finish detached on that support.
+The final mesh axis must be within
+10 degrees of its initial direction, including for horizontally resting items.
 Inspect contact alignment and the original source evidence checks separately.
 A constrained replay can pass the tabletop test and still be rejected by
 the complete pipeline. The robot uses soft tracking constraints. Independent
 balance, motor control and real-world transfer remain unverified.
+
+A reviewed replay can also start directly from estimated contact windows
+and known meshes. This skips automatic evidence selection and must be reported
+separately from an end-to-end RGB run. In particular, a visually estimated
+lift interval does not confirm release. Repeated lifts with an uninterrupted
+grip count as multiple returns and one final detachment.
 
 Run the CPU regressions with the Video2Sim environment active.
 

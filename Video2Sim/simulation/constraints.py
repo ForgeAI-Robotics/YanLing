@@ -178,13 +178,9 @@ def rollout(
     # default soft contacts. Preserve object/hand compliance and friction.
     for event in events:
         if event.get("overhand_pinch"):
-            table = model.body("object_" + event["tabletop_support"]).id
-            if model.body_weldid[table] != 0:
-                raise ValueError("Overhand pickup requires a static support")
-            ids = np.flatnonzero(model.body_rootid[model.geom_bodyid] == table)
-            ids = ids[model.geom_solref[ids, 0] > 0.003]
-            model.geom_solref[ids, 0] = 0.003
-            model.geom_solmix[ids] = 1000
+            from .tabletop import configure_support
+
+            configure_support(model, event["tabletop_support"])
     model.opt.iterations = max(model.opt.iterations, 100)
     data = mujoco.MjData(model)
     data.qpos[:] = qpos[0]

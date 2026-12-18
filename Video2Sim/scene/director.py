@@ -176,7 +176,7 @@ def review_tabletop_release(process, images, duration, config, output):
         grip["object"] not in cylinders
         or len(supports) != 1
         or grip["kind"] not in ("grasp", "carry")
-        or grip["effector"] != "left_hand"
+        or grip["effector"] not in ("left_hand", "right_hand")
         or grip["status"] != "observed"
         or grip["confidence"] < 0.9
         or not grip.get("image_anchor")
