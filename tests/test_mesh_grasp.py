@@ -129,6 +129,77 @@ class MeshGraspTests(unittest.TestCase):
         self.q[:, 16] = 1
         self.assertIsNone(detect(grip, [self.release]))
 
+    def test_automatic_placement_is_independent_of_source_xy(self):
+        lifts = [dict(self.event, tabletop_release=self.release)]
+        points = np.tile([0.38, 0.15, 1.0], (len(self.t), 1))
+        # Separate the synthetic pelvis from the object free joint.
+        q = np.column_stack([np.zeros((len(self.q), 7)), self.q])
+        q[:, 3] = 1.0
+        import mujoco as mj
+
+        model = mj.MjModel.from_xml_string(
+            SCENE.replace(
+                "<worldbody>",
+                '<worldbody><body name="pelvis"><freejoint/><geom size=".01"/></body>',
+            )
+        )
+        lifts[0]["target_body"] = model.body("object_item_base").id
+        for xy in ([0.1, 0.1], [-0.3, -0.25]):
+            q[:, 7:9] = xy
+            wrist = _placement(model, q, lifts, points, 7, {})
+            np.testing.assert_allclose(wrist[:2], points[10, :2])
+            pinch = _placement(model, q, lifts, points, 7, {}, [0.35, 0.21])
+            np.testing.assert_allclose(pinch[:2], [0.35, 0.21])
+        with self.assertRaises(ValueError):
+            _placement(model, q, lifts, points, 7, {}, [0.85, 0.21])
+
+    def test_transverse_grasp_needs_observed_opening_without_release(self):
+        import mujoco as mj
+
+        names = ["thumb_cmc_yaw", "thumb_cmc_pitch"] + [
+            digit + "_mcp_pitch" for digit in ("index", "middle", "ring", "pinky")
+        ]
+        joints = "".join(
+            f'<body pos="{i} 0 2"><joint name="left_o6_{name}"/><geom size=".01"/></body>'
+            for i, name in enumerate(names)
+        )
+        scene = SCENE.replace(".02 .022 .05", ".017 .042 .025").replace(
+            "</worldbody>", joints + "</worldbody>"
+        )
+        model = mj.MjModel.from_xml_string(scene)
+        q = np.tile(model.qpos0, (len(self.t), 1))
+        q[12:18, 16] += 0.08
+        q[10:22, -4:] = 0.7
+        feet = [
+            {
+                "target_body": 0,
+                "effector": side + "_foot",
+                "kind": "support",
+                "start_frame": 0,
+                "end_frame": 31,
+            }
+            for side in ("left", "right")
+        ]
+        process = {"objects": [{"id": "table", "role": "interaction_dependency"}], "releases": []}
+        obs = np.ones((len(self.t), 2), bool)
+
+        def detect():
+            grip = dict(
+                self.event, confidence=0.94, image_anchor_binding="measured_ray_intersection"
+            )
+            return observed_lifts(model, q, self.t, [*feet, grip], process, obs)
+
+        candidate = detect()[0]
+        self.assertTrue(candidate["overhand_pinch"])
+        self.assertEqual(candidate["tabletop_support"], "table")
+        self.assertNotIn("tabletop_release", candidate)
+        self.assertEqual(process["releases"], [])
+        obs[22:, 0] = False
+        self.assertIsNone(detect())
+        obs[:, 0] = True
+        q[22:, -4:] = 0.7
+        self.assertIsNone(detect())
+
     def test_audit_rejects_no_lift_no_opposition_and_no_release(self):
         event = dict(self.event, tabletop_release=self.release)
         self.q[10:22, 7] = 0.029
@@ -148,6 +219,10 @@ class MeshGraspTests(unittest.TestCase):
             return audit_return(self.m, q, self.t, [event], forces)["passed"]
 
         self.assertTrue(check(self.q))
+        inferred = dict(self.event, tabletop_support="table")
+        result = audit_return(self.m, self.q, self.t, [inferred], report)
+        self.assertFalse(result["source_release_observed"])
+        self.assertTrue(result["passed"])
         floating = self.q.copy()
         floating[5, 2] += 0.04
         self.assertFalse(check(floating))

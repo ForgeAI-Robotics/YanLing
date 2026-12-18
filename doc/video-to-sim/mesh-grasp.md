@@ -2,7 +2,7 @@
 
 This experimental profile covers a standing G1 with an O6 left hand lifting
 and returning one upright compact mesh. Development used synthetic monocular GRAB
-bottle and cup clips. The profile preserves observed event windows and adapts
+bottle, cup and camera clips. The profile preserves observed event windows and adapts
 the wrist and fingers to O6. Repeated lifts share one grip if there is no
 confirmed intermediate release. The method cannot establish exact monocular
 metric pose or recover hidden changes in finger contact.
@@ -57,20 +57,37 @@ and timeouts preserve the original analysis. Set
 
 A missed pixel ray remains unverified. It may seed an attempt if the
 source still provides high-confidence visual enclosure, some hand
-observations, a wrist excursion and confirmed release onto a fixed support.
+observations, a wrist excursion and a fixed support. Upright power grasps
+require a confirmed release.
 The solver assumes a standing subject facing +X. An unobserved foot needs
 a low, nearly stationary ankle. A fixed-foot solve adjusts the nearest sole
 pad by at most 30 mm and retries unreachable stances once with the pelvis
 12 mm lower. Neither adjustment moves the source contact annotations.
 
-The initial horizontal position blends the G1 grip centre and the initial
-object location with weights 0.7 and 0.3, within the standing reach envelope
-and at most 0.18 m from the original placement. The solver seats the mesh by
-0.05 mm and checks for shallow support contact. A flatter wrist and a higher
-grasp provide finger clearance for short objects. Explicit overrides such as
-`"upright_mesh_grasp": {"shift_x_m": 0, "pitch_rad": 0.2}` bypass the
-corresponding automatic choices. The wrist waits 160 ms after opening
-starts before retreating.
+Automatic registration derives horizontal placement from the G1 hand.
+The upright profile uses the wrist-derived grip centre within the standing
+reach envelope. The transverse profile uses the midpoint between the thumb
+pad and the centroid of the other four distal pads at grasp onset. Both
+keep the source support height and orientation, seat the mesh by 0.05 mm
+and check shallow support contact. An explicit shift_x_m retains the older
+manual placement convention with a limit of 0.18 m.
+
+The transverse profile applies to a single compact mesh with world extents
+of 25–45 mm along X, 65–105 mm along Y and 40–65 mm along Z. It fits O6
+finger closure on the actual hull from above. In the absence of confirmed
+separation, a single high-confidence grip, one fixed support, a wrist rise
+and return, and observed finger reopening can seed a candidate. The median
+four-finger flexion must decrease by at least 0.08 rad. The observed process
+remains unchanged. The simulator must demonstrate placement and detachment
+by the end of the clip. Check tabletop_return.source_release_observed to
+distinguish this reconstruction from an annotated release.
+
+For these overhand candidates, MuJoCo limits positive support contact
+time constants to 3 ms and weights modified support geoms with solmix 1000
+to avoid settling through thin surfaces. This is a simulation assumption.
+Friction, hand-object contact parameters, gravity and object mass stay
+unchanged. Use the scene, saved contacts and YanLing rollout together to
+reproduce this contact setting.
 
 The planner discards the object's proposed poses after frame zero. The
 vertical wrist excursion supplies the peak time and a bounded lift amplitude
@@ -81,8 +98,9 @@ without a grasp weld or subsequent object pose writes.
 
 ## Interpreting a run
 
-The fitter jointly solves six coupled motor targets and the object center
-in palm coordinates using the collision hull. A damped waist-to-wrist solve
+The upright fitter jointly solves six coupled motor targets and the object
+center in palm coordinates. The transverse fitter uses a nominal O6 approach
+offset and solves the six coupled targets against the hull. A damped waist-to-wrist solve
 tracks this transform through the lifts while regularizing against the
 retargeted motion. Stance fitting preserves some source yaw and fixes the
 feet. The positional preload assumes compliant contacts.

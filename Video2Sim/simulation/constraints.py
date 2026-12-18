@@ -174,6 +174,17 @@ def rollout(
             if model.geom_contype[g] and ("_o6_" in name or name.startswith("object_")):
                 model.geom_friction[g] = [material["sliding_friction"], 0.005, 0.0001]
                 model.geom_condim[g] = int(material.get("contact_dimension", 4))
+    # Keep the free mesh from sinking through thin tabletop supports under
+    # default soft contacts. Preserve object/hand compliance and friction.
+    for event in events:
+        if event.get("overhand_pinch"):
+            table = model.body("object_" + event["tabletop_support"]).id
+            if model.body_weldid[table] != 0:
+                raise ValueError("Overhand pickup requires a static support")
+            ids = np.flatnonzero(model.body_rootid[model.geom_bodyid] == table)
+            ids = ids[model.geom_solref[ids, 0] > 0.003]
+            model.geom_solref[ids, 0] = 0.003
+            model.geom_solmix[ids] = 1000
     model.opt.iterations = max(model.opt.iterations, 100)
     data = mujoco.MjData(model)
     data.qpos[:] = qpos[0]
@@ -860,7 +871,7 @@ def rollout(
         )
     )
     report["acceptance_checks"] = task_acceptance(report)
-    if any("tabletop_release" in e for e in held):
+    if any("tabletop_release" in e or "tabletop_support" in e for e in held):
         from .tabletop import audit_return
 
         check = audit_return(model, actual, times, events, report)

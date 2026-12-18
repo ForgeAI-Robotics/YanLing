@@ -7,10 +7,12 @@ def audit_return(model, states, times, events, report):
     """Require a physical lift in each phase and visible detachment after placement."""
     import mujoco as mj
 
-    final = next(e for e in events if "tabletop_release" in e)
-    release = final["tabletop_release"]
+    final = next(e for e in events if "tabletop_release" in e or "tabletop_support" in e)
+    release = final.get("tabletop_release")
+    support = release["destination"] if release else final["tabletop_support"]
+    deadline = release["time_s"] if release else times[-1]
     obj = final["target_body"]
-    table = model.body("object_" + release["destination"]).id
+    table = model.body("object_" + support).id
     side = final["effector"].split("_")[0]
     data = mj.MjData(model)
     positions, supported, touching = [], [], []
@@ -79,12 +81,13 @@ def audit_return(model, states, times, events, report):
         and supported[last]
         and supported[-1]
         and last >= final["end_frame"] - 2
-        and times[detached] <= release["time_s"] + 1e-6
+        and times[detached] <= deadline + 1e-6
         and abs(height[-1] - height[0]) < 0.01
         and tilt < 10
     )
     return {
         "lifts": lifts,
+        "source_release_observed": release is not None,
         "first_contact_frame": first,
         "max_precontact_drift_m": drift,
         "initially_free_on_support": clean_start,

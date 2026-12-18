@@ -576,7 +576,7 @@ def _run(
             lifts = observed_lifts(model, q, times, events, process, motion["hand_observed"])
         if not lifts:
             missing.extend(bind_visible(model, times, events, process))
-        else:
+        elif process.get("releases"):
             lifts[-1]["tabletop_release"] = process["releases"][0]
         adjustments = []
         sweep_report = {}
