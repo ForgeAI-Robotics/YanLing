@@ -707,9 +707,12 @@ def _run(
             q = prepare_motion(model, q, times, protected)
             np.savez_compressed(p / "source_hand_targets.npz", targets=hand_targets, time_s=times)
         if lifts:
-            from .retargeting.mesh_grasp import calibrate
+            from .retargeting.grasp_search import select_grasp
 
-            q, report = calibrate(model, q, times, events, lifts, lift_profile)
+            q, report = select_grasp(
+                model, q, times, events, lifts, lift_profile, p / "scene.xml", p / "grasp_search"
+            )
+            write_json(p / "contacts.json", events)
             write_json(p / "o6_grasp_adaptation.json", report["mesh_grasp"])
         else:
             q, report = refine(

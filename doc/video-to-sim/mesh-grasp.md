@@ -110,6 +110,55 @@ proxy for kinematic diagnostics. Use the integrated physical trajectory
 for object motion. MuJoCo receives the initial free pose and robot targets
 without a grasp weld or subsequent object pose writes.
 
+## Physical candidate selection
+
+For an eligible RGB reference, the default search tries the observed
+placement first. A confirmed return to a fixed support also permits a
+single collision mesh with MuJoCo half-extents of at least 6 mm, a median
+half-extent up to 65 mm and a maximum up to 140 mm. The additional range
+does not apply to a missing release. The source hand, event IDs, contact
+windows and release evidence stay fixed.
+
+The search has nine geometric proposals and up to four feedback proposals.
+It considers the original registration, wrist-based horizontal placement,
+a lateral approach, and overhand grasps from both ends of a footprint.
+It can rotate the object onto another stable face. This may change its
+initial appearance substantially. A convex hull test projects the centre
+of mass onto candidate supporting facets. A minimum-area footprint guides
+the opposing pads. The overhand solve jointly varies six coupled O6 commands
+and a three-dimensional offset subject to joint bounds. Its costs include
+pad distances, support clearance and a penalty for loading the same side.
+Each wrist proposal is tracked along the arm and waist. Some candidates
+limit the nominal rise to 68 or 49 mm to reduce slip.
+
+Each feasible proposal gets a separate MuJoCo integration. Only the initial
+object pose enters the search replay. A candidate must pass the physical
+checks below and have exactly one matching rise peak per observed lift.
+If the first proposals fail, the two most promising overhand traces can
+seed wrist and finger corrections. Ranking uses opposing load, rise,
+penetration and final tilt. Corrections can change the approach clearance,
+closure, height and unloading motion. Each correction must pass a new replay.
+The existing static tabletop contact setting applies to overhand candidates.
+No object weld, per-frame repositioning, or additional hand friction is used.
+
+Inspect the candidate's `grasp_search/selection.json` and numbered trial
+folders. The first successful index is recorded as `accepted`. A null index
+means that no trial passed. The first feasible proposal remains available
+for diagnosis if every replay failed. If all poses are infeasible, the
+stage raises an error. The final pipeline still performs independent
+source-fidelity and replay checks. A successful search alone cannot
+certify a run. For feedback trials, `seed_fit` and the initial idle-arm
+clearance describe the proposal before adjustment. Use the physical
+trajectory for the executed contact and penetration measurements.
+
+To limit compute, set `upright_mesh_grasp` to an object such as
+`{"search_attempts": 5}`. The budget includes infeasible proposals.
+A value of 1 keeps the previous single-fit path, as do an explicit
+horizontal shift, custom pitch, nondefault yaw or specified approach.
+The normal downstream replay remains enabled. The search has no provider
+dependency. It cannot reconstruct a missing event from ambiguous RGB or
+model a cavity filled by a convex collision hull.
+
 ## Interpreting a run
 
 The upright fitter jointly solves six coupled motor targets and the object
@@ -143,4 +192,5 @@ Run the CPU regressions with the Video2Sim environment active.
 
 ```bash
 python -m unittest discover -s tests -p test_mesh_grasp.py -v
+python -m unittest discover -s tests -p test_contact_search.py -v
 ```
