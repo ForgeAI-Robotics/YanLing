@@ -79,3 +79,45 @@ Run the CPU regressions with the Video2Sim environment active.
 ```bash
 python -m unittest discover -s tests -p test_mesh_grasp.py -v
 ```
+
+## Batch evaluation of pick-and-return trials
+
+Prepare a JSON array with one entry per distinct RGB clip. The result directory
+contains the published Video2Sim result.json. Resolve relative paths from the
+plan directory. Use the SHA-256 of the Video2Sim input (the normalized human.mp4
+listed in source.source_sha256), the scene object and support IDs
+without the object_ prefix, and the expected hand and lift count. Keep the
+plan fixed across methods, changing only the paths to their results.
+
+```json
+[
+  {
+    "source_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+    "results": "trial/video-to-sim/search/results",
+    "object": "bottle",
+    "support": "table",
+    "side": "left",
+    "lifts": 1
+  }
+]
+```
+
+Run on trusted local outputs with MuJoCo, NumPy and SciPy installed.
+
+```bash
+MUJOCO_GL=disable python -m Video2Sim.tabletop_batch plan.json scores.json
+MUJOCO_GL=disable python -m unittest discover -s tests -p test_tabletop_batch.py -v
+```
+
+The report keeps missing replays and invalid artifacts in the total. Inspect
+their reasons separately. Duplicate video hashes invalidate the plan. Use one
+clip per recording when repeated clips could inflate the sample count.
+
+The audit counts distinct excursions above 25 mm relative to the first frame.
+A peak requires hand contact and clearance from the fixed support. Each grasp
+requires opposing thumb and finger loads above 0.05 N in at least 90% of frames.
+The item must return to the support while still held and end detached, supported,
+within 10 mm of the initial height and within 10 degrees of the initial up axis.
+The built-in tabletop check must also pass when available. The score describes
+the recorded window only. It does not modify pipeline acceptance, certify
+autonomous control or measure stability after the recording ends.
