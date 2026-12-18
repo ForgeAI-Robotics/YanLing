@@ -13,7 +13,7 @@ def audit_return(model, states, times, events, report):
     table = model.body("object_" + release["destination"]).id
     side = final["effector"].split("_")[0]
     data = mj.MjData(model)
-    height, supported, touching = [], [], []
+    positions, supported, touching = [], [], []
     for state in states:
         data.qpos[:] = state
         mj.mj_forward(model, data)
@@ -24,7 +24,14 @@ def audit_return(model, states, times, events, report):
                 others.add(int(b if a == obj else a))
         supported.append(any(model.body_rootid[b] == table for b in others))
         touching.append(any(model.body(b).name.startswith(side + "_o6_") for b in others))
-        height.append(float(data.xpos[obj, 2]))
+        positions.append(data.xpos[obj].copy())
+    positions = np.asarray(positions)
+    height = positions[:, 2]
+    first = next((i for i, hit in enumerate(touching) if hit), None)
+    # Allow small settling motions, but reject a moving or already attached start.
+    before = positions[:first] - positions[0]
+    drift = float(np.linalg.norm(before, axis=1).max(initial=0.0))
+    clean_start = bool(first and all(supported[:first]) and drift <= 0.003)
     tilt = float(np.degrees(np.arccos(np.clip(data.xmat[obj, 8], -1, 1))))
     lifts = []
     sample = {s["frame"]: s for s in report["held_samples"] if s["effector"] == final["effector"]}
@@ -33,7 +40,7 @@ def audit_return(model, states, times, events, report):
             continue
         start, end = event["start_frame"], event["end_frame"]
         peak = start + int(np.argmax(height[start:end]))
-        rise = height[peak] - height[0]
+        rise = float(height[peak] - height[0])
         opposition = []
         for frame in range(start, end):
             forces = sample.get(frame, {}).get("normal_force_by_region_n", {})
@@ -50,11 +57,23 @@ def audit_return(model, states, times, events, report):
                 "peak_frame": peak,
                 "rise_m": rise,
                 "opposed_fraction": fraction,
-                "passed": rise > 0.025 and not supported[peak] and fraction >= 0.9,
+                "passed": rise > 0.025
+                and not supported[peak]
+                and touching[peak]
+                and fraction >= 0.9,
             }
         )
     last = max((i for i, hit in enumerate(touching) if hit), default=-1)
     detached = last + 1 if 0 <= last < len(states) - 1 else None
+    # Require a return before the next lift, including repeated picks.
+    lifts.sort(key=lambda item: item["peak_frame"])
+    for i, lift in enumerate(lifts):
+        stop = lifts[i + 1]["peak_frame"] if i + 1 < len(lifts) else last + 1
+        returned = next(
+            (j for j in range(lift["peak_frame"] + 1, stop) if supported[j] and touching[j]), None
+        )
+        lift["return_frame"] = returned
+        lift["passed"] &= returned is not None
     placed = bool(
         detached
         and supported[last]
@@ -66,9 +85,12 @@ def audit_return(model, states, times, events, report):
     )
     return {
         "lifts": lifts,
+        "first_contact_frame": first,
+        "max_precontact_drift_m": drift,
+        "initially_free_on_support": clean_start,
         "detachment_frame": detached,
         "final_tilt_deg": tilt,
         "supported_at_start": supported[0],
         "supported_at_end": supported[-1],
-        "passed": supported[0] and placed and all(l["passed"] for l in lifts),
+        "passed": clean_start and placed and all(l["passed"] for l in lifts),
     }

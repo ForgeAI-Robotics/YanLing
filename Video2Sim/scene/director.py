@@ -159,9 +159,76 @@ def analyze(
     )
 
 
+def review_tabletop_release(process, images, duration, config, output):
+    """One optional three-frame check for a missing final tabletop separation."""
+    from .contact_process import validate_process
+
+    if process.get("releases") or len(images) < 3 or not config.get("review_tabletop_release", True):
+        return process
+    contacts = [e for e in process["events"] if e["object"] != "ground"]
+    if len(contacts) != 1:
+        return process
+    grip = contacts[0]
+    hints = config.get("asset_hints", [])
+    cylinders = {h["object"] for h in hints if h.get("shape") == "cylinder"}
+    supports = {o["id"] for o in process["objects"] if o["role"] == "interaction_dependency"}
+    if (
+        grip["object"] not in cylinders
+        or len(supports) != 1
+        or grip["kind"] not in ("grasp", "carry")
+        or grip["effector"] != "left_hand"
+        or grip["status"] != "observed"
+        or grip["confidence"] < 0.9
+        or not grip.get("image_anchor")
+        or not 0.22 <= duration - grip["end_s"] <= 0.55
+    ):
+        return process
+
+    frames = images[-3:]
+    names = [Path(path).name for path in frames]
+    support = next(iter(supports))
+
+    def check(record):
+        if record.get("verdict") not in ("attached", "detached", "uncertain"):
+            raise ValueError("Unknown separation verdict")
+        if record["verdict"] == "detached" and (
+            record.get("confirmation_frame") != names[-1]
+            or record.get("support") != support
+            or not isinstance(record.get("evidence"), str)
+            or not record["evidence"].strip()
+        ):
+            raise ValueError("Missing final visual separation evidence")
+
+    try:
+        answer = request_validated(
+            (PROMPT.parent / "tabletop_release.txt").read_text(),
+            {"frames": names, "hand": grip["effector"], "object": grip["object"], "support": support},
+            frames,
+            {**config, "max_repairs": 0},
+            output,
+            check,
+        )
+        if answer["verdict"] != "detached":
+            return process
+        release = {
+            "grasp_event": grip["id"],
+            "destination": support,
+            "time_s": duration,
+            "evidence": answer["evidence"] + " Final sample is an upper bound only.",
+        }
+        revised = {**process, "releases": [release]}
+        validate_process(revised, duration)
+    except (OSError, RuntimeError, TimeoutExpired, TimeoutError, ValueError) as error:
+        write_json(output / "unverified.json", {"error_type": type(error).__name__})
+        return process
+    write_json(output / "contact_process.json", revised)
+    return revised
+
+
 def analyze_demonstration(prompt, images, duration, config, output, anchors):
     """Freeze source contact evidence before asking for object-local geometry."""
     process = analyze_contacts(prompt, images, duration, config, output / "contact_analysis")
+    process = review_tabletop_release(process, images, duration, config, output / "release_review")
     scene = analyze(prompt, images, duration, config, output, anchors=anchors, process=process)
     return process, scene
 

@@ -1,11 +1,11 @@
 # RGB tabletop grasp calibration
 
 This experimental profile covers a standing G1 with an O6 left hand lifting
-and returning one upright compact mesh. It was exercised on a single
-synthetic RGB view of GRAB S5 waterbottle_lift. The three visible lifts
-share one grip because there is no confirmed intermediate detachment.
-The profile preserves lift timing and adapts the grasp to O6. It cannot
-reconstruct the individual human re-grasps or verify monocular metric pose.
+and returning one upright compact mesh. Development used synthetic monocular GRAB
+bottle and cup clips. The profile preserves observed event windows and adapts
+the wrist and fingers to O6. Repeated lifts share one grip if there is no
+confirmed intermediate release. The method cannot establish exact monocular
+metric pose or recover hidden changes in finger contact.
 
 ## Setup
 
@@ -43,18 +43,41 @@ omit the key. Set `"upright_mesh_grasp": false` to disable it. A missing
 or ambiguous grasp follows the general contact path. Native animation
 and motor replay keep their existing behavior.
 
-The default forward shift moves the object toward the support origin
-along +X by at most 0.103 m, with no shift if it already reaches that
-depth. The default yaw of -0.06 rad and pitch of 0.25 rad were selected
-on this clip. A configuration object can override any of these parameters,
-for example `"upright_mesh_grasp": {"shift_x_m": 0, "pitch_rad": 0.2}`.
-An explicit shift bypasses automatic placement. The coordinate convention
-assumes a forward approach along +X.
-The translation moves the object reference before simulation. Recheck
-table support and clearance after changing placement. The feature requires
-observed left-hand grasps with directly intersecting image rays, an explicit
-release onto a fixed support near the end, and both feet planted. A nearby
-pixel can seed repair after a ray miss but remains unverified.
+## Evidence and placement
+
+The initial RGB analysis records separation onto a supporting surface as
+well as release into a container. For an observed left grasp of a cylinder
+with a single candidate support, an image anchor and no release, the scene
+director may request one additional review of the last three samples. This
+requires asset hints and confidence of at least 0.9. Only a confirmed gap
+in the final image identifies an upper bound on release time. Original
+analysis and review evidence stay separate. Uncertainty, invalid responses
+and timeouts preserve the original analysis. Set
+`director.review_tabletop_release` to false to disable that extra request.
+
+A missed pixel ray remains unverified. It may seed an attempt if the
+source still provides high-confidence visual enclosure, some hand
+observations, a wrist excursion and confirmed release onto a fixed support.
+The solver assumes a standing subject facing +X. An unobserved foot needs
+a low, nearly stationary ankle. A fixed-foot solve adjusts the nearest sole
+pad by at most 30 mm and retries unreachable stances once with the pelvis
+12 mm lower. Neither adjustment moves the source contact annotations.
+
+The initial horizontal position blends the G1 grip centre and the initial
+object location with weights 0.7 and 0.3, within the standing reach envelope
+and at most 0.18 m from the original placement. The solver seats the mesh by
+0.05 mm and checks for shallow support contact. A flatter wrist and a higher
+grasp provide finger clearance for short objects. Explicit overrides such as
+`"upright_mesh_grasp": {"shift_x_m": 0, "pitch_rad": 0.2}` bypass the
+corresponding automatic choices. The wrist waits 160 ms after opening
+starts before retreating.
+
+The planner discards the object's proposed poses after frame zero. The
+vertical wrist excursion supplies the peak time and a bounded lift amplitude
+of 55 to 175 mm. The nominal object path in reference.npz is a hand-derived
+proxy for kinematic diagnostics. Use the integrated physical trajectory
+for object motion. MuJoCo receives the initial free pose and robot targets
+without a grasp weld or subsequent object pose writes.
 
 ## Interpreting a run
 
@@ -65,10 +88,12 @@ retargeted motion. Stance fitting preserves some source yaw and fixes the
 feet. The positional preload assumes compliant contacts.
 
 Inspect physics.json for tabletop_return, loaded contacts, hand tracking,
-penetration and support. Each grasp interval needs a rise above 25 mm
+penetration and support. The object must begin free on its support with at most 3 mm of drift
+before hand contact. Each grasp interval needs a rise above 25 mm
 with the object clear of the support and at least 90% of sampled frames
 loading the thumb and one or more opposing fingers. The object must
-contact the support before detachment and finish upright on that support.
+touch the hand at the peak, return to support while still in contact
+before the next lift or final detachment, and finish upright on that support.
 Inspect contact alignment and the original source evidence checks separately.
 A constrained replay can pass the tabletop test and still be rejected by
 the complete pipeline. The robot uses soft tracking constraints. Independent

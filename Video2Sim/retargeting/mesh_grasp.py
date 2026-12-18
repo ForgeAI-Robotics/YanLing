@@ -19,17 +19,7 @@ def resolve_profile(settings):
         profile = {}
     if not isinstance(profile, dict):
         raise TypeError("upright_mesh_grasp requires a boolean or calibration settings")
-    return {"yaw_rad": -0.06, "pitch_rad": 0.25, **profile}
-
-
-def _forward_shift(model, q, lifts, settings):
-    """Avoid translating past the support center when the start pose is already aligned."""
-    if "shift_x_m" in settings:
-        return float(settings["shift_x_m"])
-    table = model.body("object_" + lifts[-1]["tabletop_release"]["destination"])
-    root = model.body_weldid[lifts[0]["target_body"]]
-    addr = model.jnt_qposadr[model.body_jntadr[root]]
-    return float(np.clip(table.pos[0] - q[0, addr], 0.0, 0.103))
+    return {"yaw_rad": -0.06, "pitch_rad": None, **profile}
 
 
 def _motors(m, side):
@@ -171,62 +161,137 @@ def _ramp(u):
     return u * u * (3 - 2 * u)
 
 
-def _solve(m, source, times, events, *, shift, yaw, pitch, preload=0.002):
-    """Condition the same grip on every lift until visual detachment.
+def _hand_path(m, q):
+    """Estimate the grasp centre from the retargeted O6 wrist, before contact IK."""
+    import mujoco as mj
 
-    Distances are metres. The position preload represents compliance in the
-    existing soft-contact model. It does not modify MuJoCo material parameters.
-    """
+    hand = m.body("left_o6_hand_base_link").id
+    data = mj.MjData(m)
+    points = []
+    for row in q:
+        data.qpos[:] = row
+        mj.mj_kinematics(m, data)
+        points.append(data.xpos[hand] + data.xmat[hand].reshape(3, 3) @ [0.04, 0, 0.084])
+    return np.array(points)
+
+
+def _excursion(points, times, event):
+    """Remove linear drift between pickup and return on the observed clock."""
+    window = slice(event["start_frame"], event["end_frame"])
+    t = times[window]
+    phase = (t - t[0]) / (t[-1] - t[0])
+    z = points[window, 2]
+    return phase, z - (z[0] + phase * (z[-1] - z[0]))
+
+
+def _placement(m, q, events, points, addr, settings):
+    """Register once within the standing left-arm workspace. Check actual table contact."""
+    import mujoco as mj
+
+    start = events[0]["start_frame"]
+    target = q[0, addr : addr + 3].copy()
+    if "shift_x_m" in settings:
+        target[0] += float(settings["shift_x_m"])
+    else:
+        pelvis = q[start, :2]
+        xy = 0.7 * points[start, :2] + 0.3 * target[:2]
+        target[:2] = np.clip(xy, pelvis + [0.345, 0.12], pelvis + [0.42, 0.235])
+    if not np.isfinite(target).all() or np.linalg.norm(target[:2] - q[0, addr : addr + 2]) > 0.18:
+        raise ValueError("Tabletop placement exceeds local search range")
+    # Seat the mesh by 50 micrometres to resolve round-off at a tangent surface.
+    target[2] -= 0.00005
+    data = mj.MjData(m)
+    data.qpos[:] = q[0]
+    data.qpos[addr : addr + 3] = target
+    mj.mj_forward(m, data)
+    obj = events[0]["target_body"]
+    table = m.body("object_" + events[-1]["tabletop_release"]["destination"]).id
+    for ct in data.contact:
+        a, b = m.geom_bodyid[ct.geom]
+        if (
+            obj in (a, b)
+            and m.body_rootid[b if a == obj else a] == table
+            and -0.001 <= ct.dist <= 0
+            and abs(ct.frame[2]) > 0.95
+        ):
+            return target
+    raise ValueError("No shallow tabletop support at the proposed grasp")
+
+
+def _solve(m, source, times, events, settings, supports):
+    """Plan the hand from RGB event timing, wrist motion and first-frame geometry."""
     q = source.copy()
-    q = _stance(m, q)
     start = events[0]["start_frame"]
     stop = events[-1]["end_frame"] - 1
     side = events[0]["effector"].split("_")[0]
     body = events[0]["target_body"]
     addr = m.jnt_qposadr[m.body_jntadr[m.body_weldid[body]]]
+    # Discard the proposed object's later poses before fitting even the stance.
+    q[:, addr : addr + 7] = source[0, addr : addr + 7]
+    try:
+        q = _stance(m, q.copy(), supports)
+        extra_flexion = 0.0
+    except ValueError:
+        # A near-straight knee may prevent a level sole. Retry once with a
+        # 12 mm lower pelvis, preserving the original ankle and hand evidence.
+        extra_flexion = 0.012
+        q[:, 2] -= extra_flexion
+        q = _stance(m, q, supports)
+    points = _hand_path(m, q)
+    center = _placement(m, q, events, points, addr, settings)
     geom = int(np.flatnonzero((m.geom_bodyid == body) & (m.geom_contype != 0))[0])
+    # A flatter wrist and higher grasp keep the little finger clear on short meshes.
+    short = m.geom_size[geom, 2] < 0.045
+    yaw = float(settings["yaw_rad"])
+    pitch = settings["pitch_rad"]
+    pitch = (0.05 if short else 0.25) if pitch is None else float(pitch)
+    if not (abs(yaw) <= 0.55 and 0 <= pitch <= 0.5):
+        raise ValueError("Tabletop wrist angles exceed the supported range")
     motors = _motors(m, side)
     obs = q[:, m.jnt_qposadr[motors]]
     fit, basis, residual = _grip(
-        m, q[start], side, geom, addr, np.median(obs[start:stop], axis=0), preload, pitch
+        m, q[start], side, geom, addr, np.median(obs[start:stop], axis=0), 0.002, pitch
     )
-    dt = np.median(np.diff(times))
-    path = q[:, addr : addr + 3].copy()
-    floor = path[0, 2]
-    path[:, 0] += shift
-    path[:start] = path[start]
-    path[stop:] = path[stop]
-    path = gaussian_filter1d(path, 0.075 / dt, axis=0, mode="nearest")
-    path[:, 2] = np.maximum(floor, path[:, 2] - 0.003)
-    path[: start + 1, 2] = floor
-    path[stop:, 2] = floor
-    path[: start + 1, :2] = path[start, :2]
-    path[stop:, :2] = path[stop, :2]
-    q[:, addr : addr + 3] = path
-    tilt = Rotation.from_quat(q[:, addr + 3 : addr + 7], scalar_first=True).as_rotvec()
-    tilt = gaussian_filter1d(tilt, 0.08 / dt, axis=0) * _ramp((path[:, 2:3] - floor) / 0.05)
-    obj = Rotation.from_rotvec(tilt)
-    q[:, addr + 3 : addr + 7] = obj.as_quat(scalar_first=True)
-    R = (obj * Rotation.from_euler("z", yaw) * Rotation.from_matrix(basis)).as_matrix()
-    pos = path - R @ fit[6:]
+    rotation = Rotation.from_euler("z", yaw).as_matrix() @ basis
+    pos = np.tile(center - rotation @ fit[6:], (len(q), 1))
+    rise = np.zeros(len(q))
+    for event in events:
+        u, dz = _excursion(points, times, event)
+        peak = np.clip(u[dz.argmax()], 0.4, 0.6)
+        # Allow the pads to load before rising and the base to settle before opening.
+        envelope = _ramp(np.minimum((u - 0.08) / (peak - 0.08), (0.9 - u) / (0.9 - peak)))
+        rise[event["start_frame"] : event["end_frame"]] = np.clip(dz.max(), 0.055, 0.175) * envelope
+    pos[:, 2] += rise
+    if short:
+        pos[:, 2] += 0.009 - 0.003 * _ramp((times - times[stop] + 0.21) / 0.18)
     phase = np.minimum(times - times[start], times[stop] - times)
-    closed = _ramp(1 + phase / 0.27)
+    closed = _ramp(1 + phase / 0.23)
     opened = fit[:6] * np.array([0.79, 0.12, 0.46, 0.46, 0.46, 0.46])
     _couple(m, q, motors, opened + closed[:, None] * (fit[:6] - opened))
-    pos += _ramp((-phase - 0.065) / 0.24)[:, None] * np.array([-0.045, 0.095, 0.04])
-    _follow(m, q, side, pos, R)
-
+    # Keep the palm over the support while the coupled fingers unload.
+    dwell = np.where(times > times[stop], 0.16, 0.065)
+    pos += _ramp((-phase - dwell) / 0.24)[:, None] * np.array([-0.045, 0.095, 0.04])
+    _follow(m, q, side, pos, np.tile(rotation, (len(q), 1, 1)))
+    # Nominal proxy for kinematic clearance/load diagnostics only. The physics
+    # integrator initializes the free joint once and targets only the robot.
+    q[:, addr : addr + 3] = center
+    q[:, addr + 2] += rise
     return q, {
+        "object_motion": "free_in_physics_hand_proxy_in_reference",
+        "initial_center_m": center.tolist(),
+        "extra_pelvis_lowering_m": extra_flexion,
+        "image_anchor_bindings": [e["image_anchor_binding"] for e in events],
         "motor_targets_rad": fit[:6].tolist(),
         "object_in_palm_m": fit[6:].tolist(),
         "pad_residuals_m": residual[:5].tolist(),
-        "shift_x_m": shift,
+        "shift_x_m": float(center[0] - source[0, addr]),
+        "shift_y_m": float(center[1] - source[0, addr + 1]),
         "yaw_rad": yaw,
         "pitch_rad": pitch,
     }
 
 
-def _stance(m, q):
+def _stance(m, q, supports):
     import mujoco as mj
 
     from .support import fit_support
@@ -255,7 +320,19 @@ def _stance(m, q):
         )
         z = np.max(m.geom_size[pads, 0] - m.geom_pos[pads, 2]) - 0.0012
         yaw = np.degrees(np.arctan2(d.xmat[foot, 3], d.xmat[foot, 0]))
-        q = fit_support(m, q, side, np.tile([*d.xpos[foot, :2], z, yaw], (len(q), 1)))
+        xy = d.xpos[foot, :2].copy()
+        # Fit the nearest collision pad rather than moving the source contact.
+        # Regularize small discrepancies and bound the change to the stance.
+        if side + "_foot" in supports:
+            target = np.asarray(supports[side + "_foot"])[:2]
+            level = Rotation.from_euler("z", yaw, degrees=True)
+            projected = xy + level.apply(m.geom_pos[pads])[:, :2]
+            delta = target - projected
+            nearest = delta[np.argmin(np.linalg.norm(delta, axis=1))]
+            gap = np.linalg.norm(nearest)
+            if gap > 0.05:
+                xy += nearest * min(gap - 0.05, 0.03) / gap
+        q = fit_support(m, q, side, np.tile([*xy, z, yaw], (len(q), 1)), tolerance_m=0.0006)
     return q
 
 
@@ -263,8 +340,8 @@ def observed_lifts(m, q, times, events, process, observed):
     """Recognize one continuous left grip with no intervening observed release.
 
     The calibrated frame convention is G1 facing +X, left palm facing -Y.
-    Moving feet, uncertain anchors and non-tabletop releases stay on the
-    general path. Never convert push/pull evidence into a grasp.
+    A missed pixel ray remains unverified. A corroborated grasp may still
+    seed a physical attempt. Never convert push/pull evidence into a grasp.
     """
     import mujoco as mj
 
@@ -273,11 +350,26 @@ def observed_lifts(m, q, times, events, process, observed):
     releases = (process or {}).get("releases", [])
     if not lifts or len(releases) != 1 or releases[0]["grasp_event"] != lifts[-1]["event_id"]:
         return None
-    if {e["effector"] for e in feet} != {"left_foot", "right_foot"} or any(
-        e.get("kind") != "support" or e["start_frame"] != 0 or e["end_frame"] != len(q)
+    if not feet or any(
+        e["effector"] not in ("left_foot", "right_foot")
+        or e.get("kind") != "support"
+        or e["start_frame"] != 0
+        or e["end_frame"] != len(q)
         for e in feet
     ):
         return None
+    # An occluded foot is not a measured support. Permit stance fitting only
+    # when the retargeted ankle stays low and has no substantial excursion.
+    for missing in {"left_foot", "right_foot"} - {e["effector"] for e in feet}:
+        ankle = m.body(missing.split("_")[0] + "_ankle_roll_link").id
+        data = mj.MjData(m)
+        xyz = []
+        for row in q:
+            data.qpos[:] = row
+            mj.mj_kinematics(m, data)
+            xyz.append(data.xpos[ankle].copy())
+        if np.any(np.ptp(xyz, axis=0) > [0.10, 0.10, 0.018]) or np.max(xyz, axis=0)[2] > 0.06:
+            return None
     body = lifts[0]["target_body"]
     for e in lifts:
         if (
@@ -285,26 +377,43 @@ def observed_lifts(m, q, times, events, process, observed):
             or e["effector"] != "left_hand"
             or e.get("kind") not in ("grasp", "carry")
             or e.get("status") != "observed"
-            or e.get("image_anchor_binding") != "measured_ray_intersection"
+            or e.get("image_anchor_binding")
+            not in {
+                "measured_ray_intersection",
+                "estimated_nearby_mesh_intersection",
+                "observed_ray_misses_target_part",
+            }
+            or e["start_frame"] < 0
             or e["end_frame"] <= e["start_frame"] + 1
             or e["end_frame"] >= len(times)
-            or observed[e["start_frame"] : e["end_frame"], 0].mean() < 0.75
         ):
             return None
+        coverage = observed[e["start_frame"] : e["end_frame"], 0].mean()
+        if coverage < 0.75 or e["image_anchor_binding"] != "measured_ray_intersection":
+            evidence = process.get("coverage", {}).get(e["effector"], {})
+            if (
+                coverage <= 0
+                or e.get("confidence", 0) < 0.9
+                or not e.get("image_anchor")
+                or evidence.get("status") != "observed"
+                or not evidence.get("evidence")
+            ):
+                return None
     start, stop = lifts[0]["start_frame"], lifts[-1]["end_frame"] - 1
     release = float(releases[0]["time_s"])
     destination = mj.mj_name2id(m, mj.mjtObj.mjOBJ_BODY, "object_" + releases[0]["destination"])
     if destination <= 0 or m.body_weldid[destination] != 0:
         return None
     if (
-        times[start] - times[0] < 0.25
+        times[start] - times[0] < 0.19
         or not times[stop] < release <= times[-1] + 1e-5
         or abs(release - times[-1]) > 0.055
         or release - times[stop] > 0.55
         or times[-1] - times[stop] < 0.22
         or np.ptp(q[:, :2], axis=0).max() > 0.16
         or any(
-            times[b["start_frame"]] - times[a["end_frame"] - 1] > 0.6
+            b["start_frame"] < a["end_frame"]
+            or times[b["start_frame"]] - times[a["end_frame"] - 1] > 0.6
             for a, b in itertools.pairwise(lifts)
         )
     ):
@@ -325,17 +434,13 @@ def observed_lifts(m, q, times, events, process, observed):
     if np.count_nonzero((m.body_weldid[m.geom_bodyid] == root) & (m.geom_contype != 0)) != 1:
         return None
     size = m.geom_size[geoms[0]]
-    if not (0.014 <= size[0] <= size[1] <= 0.038 and 0.04 <= size[2] <= 0.12):
+    if not (0.014 <= size[0] <= size[1] <= 0.038 and 0.035 <= size[2] <= 0.12):
         return None
     a = m.jnt_qposadr[j]
-    height = q[:, a + 2]
-    if (
-        abs(height[-1] - height[0]) > 0.01
-        or np.ptp(height) < 0.035
-        or np.min(abs(q[:, a + 3])) < 0.94
-        or abs(height[stop] - height[0]) > 0.012
-        or abs(height[start] - height[0]) > 0.012
-    ):
+    if abs(q[0, a + 3]) < 0.94:
+        return None
+    points = _hand_path(m, q)
+    if any(_excursion(points, times, e)[1].max() < 0.015 for e in lifts):
         return None
     return lifts
 
@@ -347,15 +452,26 @@ def calibrate(m, q, times, events, lifts, settings):
     from .balance import audit
     from .clearance import project_idle_arms
 
-    shift = _forward_shift(m, q, lifts, settings)
-    yaw = float(settings["yaw_rad"])
-    pitch = float(settings["pitch_rad"])
-    if not (abs(shift) <= 0.18 and abs(yaw) <= 0.55 and 0 <= pitch <= 0.5):
-        raise ValueError("Tabletop registration exceeds the supported local search range")
-    result, fit = _solve(m, q, times, lifts, shift=shift, yaw=yaw, pitch=pitch)
+    supports = {e["effector"]: e["point_local_m"] for e in events if not e["target_body"]}
+    result, fit = _solve(m, q, times, lifts, settings, supports)
+    fit["unobserved_feet"] = sorted({"left_foot", "right_foot"} - set(supports))
     # Keep the task arm protected during the observed grip adjustments.
     continuous = dict(lifts[0], end_frame=lifts[-1]["end_frame"])
-    result, clearance = project_idle_arms(m, result, times, [continuous])
+    # A local projection can trap the idle hand below the table. Retry with
+    # bounded outward shoulder rotation, keeping the task arm unchanged.
+    shoulder = m.joint("right_shoulder_roll_joint")
+    col = shoulder.qposadr[0]
+    best = None
+    for offset in (0.0, 0.2, 0.3):
+        candidate = result.copy()
+        candidate[:, col] = np.clip(candidate[:, col] - offset, *shoulder.range)
+        corrected, clearance = project_idle_arms(m, candidate, times, [continuous])
+        depth = min(clearance["minimum_after_m"], clearance["minimum_midpoint_m"])
+        if best is None or depth > best[0]:
+            best = depth, corrected, clearance, offset
+        if depth >= -0.0002:
+            break
+    _, result, clearance, fit["idle_shoulder_offset_rad"] = best
     data = mj.MjData(m)
     body = lifts[0]["target_body"]
     errors = []

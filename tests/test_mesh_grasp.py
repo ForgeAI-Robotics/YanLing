@@ -5,7 +5,7 @@ import unittest
 import numpy as np
 
 from Video2Sim.retargeting.contacts import bind_image_anchors
-from Video2Sim.retargeting.mesh_grasp import _forward_shift, observed_lifts, resolve_profile
+from Video2Sim.retargeting.mesh_grasp import _placement, observed_lifts, resolve_profile
 from Video2Sim.simulation.tabletop import audit_return
 
 SCENE = """
@@ -18,6 +18,7 @@ SCENE = """
 <body name="object_item" pos="0 0 1"><freejoint/>
 <body name="object_item_base"><geom type="mesh" mesh="block"/></body></body>
 <body name="left_o6_thumb_distal" pos=".4 0 1"><freejoint/><geom size=".01"/></body>
+<body name="left_o6_hand_base_link" pos=".45 0 1"><freejoint/><geom size=".01"/></body>
 </worldbody></mujoco>
 """
 
@@ -31,6 +32,7 @@ class MeshGraspTests(unittest.TestCase):
         self.t = np.arange(31) / 30
         self.q = np.tile(self.m.qpos0, (len(self.t), 1))
         self.q[12:18, 2] += 0.08
+        self.q[12:18, 16] += 0.08
         self.event = {
             "target_body": self.obj,
             "effector": "left_hand",
@@ -76,10 +78,14 @@ class MeshGraspTests(unittest.TestCase):
         custom = resolve_profile({"upright_mesh_grasp": {"shift_x_m": 0.0}})
         self.assertEqual(custom["pitch_rad"], defaults["pitch_rad"])
         lifts = [dict(self.event, tabletop_release=self.release)]
-        for x, expected in [(0.025, 0.0), (-0.04, 0.04), (-0.2, 0.103)]:
-            self.q[0, 0] = x
-            self.assertAlmostEqual(_forward_shift(self.m, self.q, lifts, defaults), expected)
-            self.assertEqual(_forward_shift(self.m, self.q, lifts, custom), 0.0)
+        points = np.zeros((len(self.t), 3))
+        initial = _placement(self.m, self.q, lifts, points, 0, custom)
+        np.testing.assert_allclose(initial, [0, 0, 0.99995])
+        with self.assertRaises(ValueError):
+            _placement(self.m, self.q, lifts, points, 0, {"shift_x_m": 0.20})
+        self.q[0, 2] += 0.02
+        with self.assertRaises(ValueError):
+            _placement(self.m, self.q, lifts, points, 0, custom)
 
     def test_automatic_grasp_requires_confirmed_grasp_and_release(self):
         feet = [
@@ -94,13 +100,13 @@ class MeshGraspTests(unittest.TestCase):
         ]
         grip, _ = self.ray(0.5)
 
-        def detect(event, releases, coverage=True):
+        def detect(event, releases, coverage=True, evidence=None):
             return observed_lifts(
                 self.m,
                 self.q,
                 self.t,
                 [*feet, event],
-                {"releases": releases},
+                {"releases": releases, "coverage": evidence or {}},
                 np.full((len(self.t), 2), coverage),
             )
 
@@ -108,7 +114,20 @@ class MeshGraspTests(unittest.TestCase):
         self.assertIsNone(detect(dict(grip, kind="push"), [self.release]))
         self.assertIsNone(detect(grip, []))
         self.assertIsNone(detect(grip, [self.release], False))
-        self.assertIsNone(detect(self.ray(0.62)[0], [self.release]))
+        evidence = {"left_hand": {"status": "observed", "evidence": "Visible enclosure"}}
+        for x in (0.62, 0.95):
+            miss = dict(self.ray(x)[0], confidence=0.95)
+            self.assertIsNone(detect(miss, [self.release]))
+            self.assertTrue(detect(miss, [self.release], evidence=evidence))
+            self.assertNotEqual(miss["image_anchor_binding"], "measured_ray_intersection")
+            self.assertIsNone(detect(miss, [self.release], False, evidence))
+            self.assertIsNone(detect(dict(miss, kind="push"), [self.release], evidence=evidence))
+        # Future object motion cannot create or suppress a lift.
+        self.q[:, 2] = 1
+        self.assertTrue(detect(grip, [self.release]))
+        self.q[12:18, 2] += 0.08
+        self.q[:, 16] = 1
+        self.assertIsNone(detect(grip, [self.release]))
 
     def test_audit_rejects_no_lift_no_opposition_and_no_release(self):
         event = dict(self.event, tabletop_release=self.release)
@@ -129,9 +148,82 @@ class MeshGraspTests(unittest.TestCase):
             return audit_return(self.m, q, self.t, [event], forces)["passed"]
 
         self.assertTrue(check(self.q))
+        floating = self.q.copy()
+        floating[5, 2] += 0.04
+        self.assertFalse(check(floating))
+        attached = self.q.copy()
+        attached[0, 7] = 0.029
+        self.assertFalse(check(attached))
+        gap = self.q.copy()
+        gap[12:18, 7] = 0.4
+        self.assertFalse(check(gap))
         self.assertFalse(check(self.q, {"held_samples": []}))
         static = self.q.copy()
         static[:, 2] = static[:, 9] = 1.0
         self.assertFalse(check(static))
         self.q[22:, 7] = 0.029
         self.assertFalse(check(self.q))
+
+    def test_release_review_is_bounded_and_preserves_uncertainty(self):
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import patch
+
+        from Video2Sim.scene.director import review_tabletop_release
+
+        config = {
+            "provider": "codex-cli",
+            "asset_hints": [{"object": "cup", "shape": "cylinder"}],
+        }
+        process = {
+            "schema": "yanling.contact-process.v1",
+            "uncertainties": [],
+            "objects": [
+                {"id": "cup", "role": "direct_contact", "reason": "In hand"},
+                {"id": "desk", "role": "interaction_dependency", "reason": "Support"},
+            ],
+            "events": [
+                dict(
+                    self.event,
+                    id="lift",
+                    object="cup",
+                    part="base",
+                    confidence=0.95,
+                    start_s=0.3,
+                    end_s=0.75,
+                    evidence="Enclosed",
+                    image_anchor={"time_s": 0.4, "uv_normalized": [0.5, 0.5]},
+                )
+            ],
+            "coverage": {
+                side: {
+                    "status": "observed" if side == "left_hand" else "unknown",
+                    "evidence": "Only the left grip is visible",
+                }
+                for side in ("left_hand", "right_hand", "left_foot", "right_foot")
+            },
+        }
+        images = ["a.jpg", "b.jpg", "c.jpg", "d.jpg"]
+        result = {
+            "verdict": "detached",
+            "support": "desk",
+            "confirmation_frame": "d.jpg",
+            "evidence": "A gap is visible",
+        }
+        with tempfile.TemporaryDirectory() as tmp, patch("Text2Video.director.query") as query:
+
+            def review(name, source=process):
+                return review_tabletop_release(source, images, 1.0, config, Path(tmp) / name)
+
+            query.return_value = result
+            updated = review("review")
+            self.assertEqual(updated["releases"][0]["time_s"], 1.0)
+            self.assertNotIn("releases", process)
+            self.assertEqual(query.call_args.kwargs["images"], images[-3:])
+            self.assertIs(review("existing", updated), updated)
+            self.assertEqual(query.call_count, 1)
+            query.return_value = dict(result, verdict="uncertain")
+            self.assertIs(review("uncertain"), process)
+            query.return_value = dict(result, confirmation_frame="a.jpg")
+            self.assertIs(review("wrong"), process)
+            self.assertEqual(query.call_count, 3)

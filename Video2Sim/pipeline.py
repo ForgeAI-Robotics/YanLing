@@ -270,11 +270,14 @@ def _run(
                     }
                     for i in indices
                 ]
+                director = dict(settings["director"])
+                if lift_profile is None or mode != "reference" or not settings.get("contact_calibration"):
+                    director["review_tabletop_release"] = False
                 process, proposal = analyze_demonstration(
                     bundle.prompt,
                     images,
                     duration,
-                    settings["director"],
+                    director,
                     p / "director",
                     anchors,
                 )
