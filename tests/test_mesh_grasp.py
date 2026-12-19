@@ -6,7 +6,7 @@ import numpy as np
 
 from Video2Sim.retargeting.contacts import bind_image_anchors
 from Video2Sim.retargeting.mesh_grasp import _flat_mesh, _placement, observed_lifts, resolve_profile
-from Video2Sim.simulation.tabletop import audit_return, configure_support
+from Video2Sim.simulation.tabletop import audit_return, configure_support, free_object, lift_peaks
 
 SCENE = """
 <mujoco>
@@ -240,6 +240,52 @@ class MeshGraspTests(unittest.TestCase):
         obs[:, 0] = True
         q[22:, -4:] = 0.7
         self.assertIsNone(detect())
+
+    def test_only_separate_excursions_above_threshold_count(self):
+        height = np.array([0.0, 0.025, 0.03, 0.04, 0.03, 0.025, 0.05, 0.05, 0.0])
+        self.assertEqual(lift_peaks(height), [3, 6])
+        self.assertEqual(lift_peaks(height[:2]), [])
+
+    def test_preexisting_object_constraints_and_fixed_support(self):
+        import mujoco as mj
+
+        self.assertTrue(free_object(self.m, self.obj))
+        self.assertFalse(free_object(self.m, self.m.body("object_table").id))
+        for link in (
+            '<weld body1="object_item" body2="left_o6_hand_base_link"/>',
+            '<connect body1="object_item_base" anchor="0 0 0"/>',
+            '<weld site1="handle" site2="tip"/>',
+        ):
+            scene = SCENE.replace('<geom type="mesh"', '<site name="handle"/><geom type="mesh"')
+            scene = scene.replace('pos=".4 0 1">', 'pos=".4 0 1"><site name="tip"/>')
+            scene = scene.replace("</mujoco>", f"<equality>{link}</equality></mujoco>")
+            with self.subTest(link=link):
+                model = mj.MjModel.from_xml_string(scene)
+                self.assertFalse(free_object(model, self.obj))
+
+    def test_other_hand_cannot_hold_the_returned_mesh(self):
+        import mujoco as mj
+
+        scene = SCENE.replace("left_o6_hand_base_link", "right_o6_hand_base_link")
+        model = mj.MjModel.from_xml_string(scene)
+        event = dict(self.event, tabletop_support="table")
+        report = {
+            "held_samples": [
+                {
+                    "frame": i,
+                    "effector": "left_hand",
+                    "normal_force_by_region_n": {"thumb": 1.0, "index": 1.0},
+                }
+                for i in range(10, 22)
+            ]
+        }
+        self.q[10:22, 7] = 0.029
+        self.q[10:22, 9] = self.q[10:22, 2]
+        self.assertTrue(audit_return(model, self.q, self.t, [event], report)["passed"])
+        self.q[-1, 14] = -0.029
+        result = audit_return(model, self.q, self.t, [event], report)
+        self.assertTrue(result["final_hand_contact"])
+        self.assertFalse(result["passed"])
 
     def test_audit_rejects_no_lift_no_opposition_and_no_release(self):
         event = dict(self.event, tabletop_release=self.release)

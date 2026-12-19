@@ -922,6 +922,17 @@ def rollout(
             free_base_balance=fall_frame is None,
             loaded_contact_points=all(item["passed"] for item in contact_checks),
         )
+    if "tabletop_return" in report and report["mode"] == "reference_constraint_physics":
+        from .tabletop import reference_evidence
+
+        obj = next(
+            e["target_body"] for e in held if "tabletop_release" in e or "tabletop_support" in e
+        )
+        address = model.jnt_qposadr[model.body_jntadr[model.body_rootid[obj]]]
+        evidence = reference_evidence(report, actual, address)
+        report["acceptance_checks"]["tabletop_lift_sequence"] = evidence["matches_windows"]
+        report["strict_reference_passed"] &= evidence["matches_windows"]
+        report["tabletop_evidence"] = evidence
     report["passed"] = all(report["acceptance_checks"].values())
     trajectory = {"qpos": np.asarray(states), "time_s": times}
     if body_controller:

@@ -1,6 +1,52 @@
 """Independent checks of a free mesh lifted and returned to its support."""
 
 import numpy as np
+from scipy.ndimage import label
+
+LIFT_THRESHOLD_M = 0.025
+
+
+def lift_peaks(height):
+    """Find every contiguous excursion, including those outside annotated windows."""
+    rise = height - height[0]
+    labels, count = label(rise > LIFT_THRESHOLD_M)
+    return [int(np.argmax(np.where(labels == i, rise, -np.inf))) for i in range(1, count + 1)]
+
+
+def free_object(model, body):
+    """Check the source assembly too, before trusting counters for added constraints."""
+    import mujoco as mj
+
+    root = model.body_rootid[body]
+    joint = model.body_jntadr[root]
+    if joint < 0 or model.jnt_type[joint] != mj.mjtJoint.mjJNT_FREE:
+        return False
+    for i, kind in enumerate(model.eq_type):
+        if kind not in (mj.mjtEq.mjEQ_WELD, mj.mjtEq.mjEQ_CONNECT):
+            continue
+        ids = [model.eq_obj1id[i], model.eq_obj2id[i]]
+        bodies = model.site_bodyid[ids] if model.eq_objtype[i] == mj.mjtObj.mjOBJ_SITE else ids
+        if root in model.body_rootid[bodies]:
+            return False
+    return True
+
+
+def reference_evidence(report, states, address):
+    """Apply the same whole-clip check in search and final reference replay."""
+    if (
+        report["active_object_state_writes"]
+        or report["object_welds_added"]
+        or not report["free_mechanisms"]
+    ):
+        raise ValueError("Tabletop search requires a free object")
+    peaks = lift_peaks(states[:, address + 2])
+    expected = sorted(item["peak_frame"] for item in report["tabletop_return"]["lifts"])
+    return {
+        "level": "L2",
+        "scope": "tabletop_reference",
+        "peak_frames": peaks,
+        "matches_windows": bool(expected and peaks == expected),
+    }
 
 
 def configure_support(model, support):
@@ -24,19 +70,24 @@ def audit_return(model, states, times, events, report):
     deadline = release["time_s"] if release else times[-1]
     obj = final["target_body"]
     table = model.body("object_" + support).id
+    root = model.body_rootid[obj]
     side = final["effector"].split("_")[0]
     data = mj.MjData(model)
     positions, supported, touching = [], [], []
+    hand_contact = []
     for state in states:
         data.qpos[:] = state
         mj.mj_forward(model, data)
         others = set()
         for contact in data.contact:
             a, b = model.geom_bodyid[contact.geom]
-            if obj in (a, b):
-                others.add(int(b if a == obj else a))
+            if model.body_rootid[a] == root:
+                others.add(int(b))
+            if model.body_rootid[b] == root:
+                others.add(int(a))
         supported.append(any(model.body_rootid[b] == table for b in others))
         touching.append(any(model.body(b).name.startswith(side + "_o6_") for b in others))
+        hand_contact.append(any("_o6_" in model.body(b).name for b in others))
         if not positions:
             initial_axis = data.xmat[obj].reshape(3, 3)[:, 2].copy()
         positions.append(data.xpos[obj].copy())
@@ -73,7 +124,7 @@ def audit_return(model, states, times, events, report):
                 "peak_frame": peak,
                 "rise_m": rise,
                 "opposed_fraction": fraction,
-                "passed": rise > 0.025
+                "passed": rise > LIFT_THRESHOLD_M
                 and not supported[peak]
                 and touching[peak]
                 and fraction >= 0.9,
@@ -94,12 +145,16 @@ def audit_return(model, states, times, events, report):
         detached
         and supported[last]
         and supported[-1]
+        and not any(hand_contact[detached:])
         and last >= final["end_frame"] - 2
         and times[detached] <= deadline + 1e-6
         and abs(height[-1] - height[0]) < 0.01
         and tilt < 10
     )
+    free = free_object(model, obj)
     return {
+        "free_object": free,
+        "final_hand_contact": hand_contact[-1],
         "lifts": lifts,
         "source_release_observed": release is not None,
         "first_contact_frame": first,
@@ -109,5 +164,9 @@ def audit_return(model, states, times, events, report):
         "final_tilt_deg": tilt,
         "supported_at_start": supported[0],
         "supported_at_end": supported[-1],
-        "passed": clean_start and placed and all(l["passed"] for l in lifts),
+        "passed": free
+        and clean_start
+        and placed
+        and bool(lifts)
+        and all(l["passed"] for l in lifts),
     }

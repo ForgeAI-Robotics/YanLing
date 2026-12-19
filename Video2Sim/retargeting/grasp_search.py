@@ -3,11 +3,9 @@
 from copy import deepcopy
 from pathlib import Path
 
-import numpy as np
-from scipy.ndimage import label
-
 from ..contracts import write_json
 from ..simulation import constraints
+from ..simulation.tabletop import reference_evidence
 from . import mesh_grasp, region_search
 from .grip_feedback import correction
 
@@ -42,17 +40,8 @@ def _screen(scene, output, q, times, events, address, cache=None):
     report, states = constraints.rollout(
         scene, target, times, deepcopy(events), output, _tracking_cache=cache
     )
-    if (
-        report["active_object_state_writes"]
-        or report["object_welds_added"]
-        or not report["free_mechanisms"]
-    ):
-        raise ValueError("Tabletop search requires a free object")
-    rise = states[:, address + 2] - states[0, address + 2]
-    labels, count = label(rise > 0.025)
-    peaks = [int(np.argmax(np.where(labels == i, rise, -np.inf))) for i in range(1, count + 1)]
-    expected = sorted(item["peak_frame"] for item in report["tabletop_return"]["lifts"])
-    return report, bool(report["passed"] and peaks == expected), peaks
+    evidence = reference_evidence(report, states, address)
+    return report, bool(report["passed"] and evidence["matches_windows"]), evidence["peak_frames"]
 
 
 def _rank(physics):

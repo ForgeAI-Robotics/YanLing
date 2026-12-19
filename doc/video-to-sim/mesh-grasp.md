@@ -222,6 +222,64 @@ value of `None` indicates failure. Read `selection.json` for the chosen
 trial and its physical trajectory. This is a separate reviewed-seed
 operation. Its results do not count toward the default search rate.
 
+## Reference replay and L2 evidence
+
+For single-hand tabletop lifts, the constrained replay is the L2 check.
+A pose preview shows the intended coordination. In L2 the robot receives
+soft targets and MuJoCo integrates a free object from its initial pose.
+The same whole-clip check applies to a search trial and to the final
+reference replay. An independent motor rollout is outside this check.
+
+Read `physics.json` as follows.
+
+- Require `mode == "reference_constraint_physics"`, `tabletop_evidence.level == "L2"`
+  and `passed == true`. The level identifies the test even on failure.
+  Inspect `acceptance_checks` for tracking, motion, contact and task failures.
+- `tabletop_return.free_object` checks the free root and rejects a body
+  or site weld or connection involving its rigid assembly. A replay must
+  add no object welds and perform no active writes to the object state.
+- `tabletop_evidence.peak_frames` lists the highest frame of each contiguous
+  rise above 25 mm over the initial root height. The list must match
+  the lift windows exactly. An extra pickup anywhere fails this check.
+  Each lift needs simultaneous thumb and opposing finger loads above
+  0.05 N in at least 90% of its samples. After the last release both
+  hands must stay clear. Final height error must be below 10 mm.
+- Verify the inferred hand and event count against independent annotations
+  separately when available. L2 alone cannot certify agreement with the
+  source video. Publication as `reference_ready` still depends on the
+  pipeline's observation, repair and selection checks. A static mesh
+  binding alone supplies no measured 3D object track.
+
+To recheck a selected target, use a fresh output directory and the original
+scene XML, assets, contact events and clock. The following example assumes
+a saved target with constant pose columns for the free object. Use only
+the integrated trajectory for its observed motion.
+
+```python
+import json
+from pathlib import Path
+
+import numpy as np
+
+from Video2Sim.simulation.constraints import rollout
+
+case = Path("case")
+out = Path("recheck")
+out.mkdir(exist_ok=False)
+events = json.loads((case / "contacts.json").read_text())
+with np.load(case / "target.npz", allow_pickle=False) as target:
+    report, states = rollout(
+        case / "scene.xml", target["qpos"], target["time_s"], events, out
+    )
+if report["mode"] != "reference_constraint_physics" or not report["passed"]:
+    raise RuntimeError(report["acceptance_checks"])
+print(report["tabletop_evidence"])
+```
+
+Record whether the target came from the bounded default search or additional
+calibration. Replaying a supplied target verifies the chosen motion. It
+does not repeat proposal generation or recover the original search budget.
+
 ## Interpreting a run
 
 The upright fitter jointly solves six coupled motor targets and the object
