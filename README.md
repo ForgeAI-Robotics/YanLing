@@ -4,6 +4,7 @@
   <p><strong>Learning Contact-Rich Humanoid Skills from One Sentence or Few Demonstrations</strong></p>
   <p>
     <a href="https://robot-forge.com/"><img src="https://img.shields.io/badge/ForgeAI-Robotics-6946A6?style=flat-square" alt="ForgeAI Robotics"/></a>
+    <a href="https://forgeai-robotics.github.io/YanLing/"><img src="https://img.shields.io/badge/Project-Page-7650B8?style=flat-square" alt="Project Page"/></a>
     <a href="doc/README.md"><img src="https://img.shields.io/badge/Docs-Guide-24689B?style=flat-square" alt="Documentation"/></a>
     <a href="examples/README.md"><img src="https://img.shields.io/badge/Examples-Quickstart-157A70?style=flat-square" alt="Examples"/></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache--2.0-595269?style=flat-square" alt="Apache 2.0"/></a>
