@@ -18,6 +18,29 @@ from Video2Sim.scene.mesh_binding import bind_meshes
 
 
 class RegionTests(unittest.TestCase):
+    def test_return_correction_preserves_successful_windows(self):
+        from Video2Sim.retargeting.return_search import _phases
+
+        t = np.arange(40) / 30
+        z = np.zeros(40)
+        z[[9, 28]] = .05
+        events = [
+            {"event_id": "first", "start_frame": 2, "end_frame": 17},
+            {"event_id": "second", "start_frame": 21, "end_frame": 36},
+        ]
+        records = [
+            {"event_id": "second", "passed": False},
+            {"event_id": "first", "passed": True},
+        ]
+        p, dz = _phases(t, z, events, records, .125, .13)
+        outside = (np.arange(40) <= 21) | (np.arange(40) >= 35)
+        np.testing.assert_array_equal(dz[outside], 0)
+        np.testing.assert_array_equal(p[outside], 0)
+        self.assertGreater(p[28], .9)
+        self.assertLess(np.argmax(z[21:36] + dz[21:36]), 7)
+        with self.assertRaisesRegex(ValueError, "match"):
+            _phases(t, z, events, records[:1], .125, .13)
+
     def test_geometry_first_then_rank_by_load(self):
         events = [{"target_body": 1, "tabletop_release": {"destination": "table"}}]
         attempts = []

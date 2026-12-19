@@ -48,6 +48,7 @@ def stage_inputs(name, inputs):
             "retargeting/contact_regions.py",
             "retargeting/release_clearance.py",
             "retargeting/region_search.py",
+            "retargeting/return_search.py",
             "retargeting/wrench.py",
             "retargeting/grip_feedback.py",
             "retargeting/clearance.py",

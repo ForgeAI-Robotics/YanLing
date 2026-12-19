@@ -201,6 +201,27 @@ horizontal shift, custom pitch, nondefault yaw or specified approach.
 The normal downstream replay remains enabled. The search has no provider
 dependency. It cannot reconstruct a missing event from ambiguous RGB.
 
+## Local refinement of a reviewed target
+
+For a seed that picks up the object but loses opposed contact during the
+return, call the following helper on the existing scene, full robot target
+and ordered events. Use a fresh output folder.
+
+```python
+from Video2Sim.retargeting.return_search import refine_return
+
+verified = refine_return(model, target, times, events, scene_xml, output)
+```
+
+The helper first resimulates the seed. On failed lift windows it can add
+a smooth O6 closure pulse and use a damped arm Jacobian to advance or
+reduce the vertical wrist excursion. It retains the observed contact
+intervals, ignores all subsequent free-object poses and tries at most
+24 adjustments. Selection uses the same physical replay checks. A return
+value of `None` indicates failure. Read `selection.json` for the chosen
+trial and its physical trajectory. This is a separate reviewed-seed
+operation. Its results do not count toward the default search rate.
+
 ## Interpreting a run
 
 The upright fitter jointly solves six coupled motor targets and the object
