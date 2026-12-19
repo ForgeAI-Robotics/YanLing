@@ -8,7 +8,7 @@ from scipy.ndimage import label
 
 from ..contracts import write_json
 from ..simulation import constraints
-from . import mesh_grasp
+from . import mesh_grasp, region_search
 from .grip_feedback import correction
 
 
@@ -35,11 +35,13 @@ def _profiles(settings):
             )
 
 
-def _screen(scene, output, q, times, events, address):
+def _screen(scene, output, q, times, events, address, cache=None):
     # The nominal object path is a visualization aid only.
     target = q.copy()
     target[:, address : address + 7] = q[0, address : address + 7]
-    report, states = constraints.rollout(scene, target, times, deepcopy(events), output)
+    report, states = constraints.rollout(
+        scene, target, times, deepcopy(events), output, _tracking_cache=cache
+    )
     if (
         report["active_object_state_writes"]
         or report["object_welds_added"]
@@ -71,6 +73,17 @@ def select_grasp(model, q, times, events, lifts, settings, scene, output):
     budget = settings.get("search_attempts", 13)
     if type(budget) is not int or not 1 <= budget <= 13:
         raise ValueError("search_attempts must be an integer in [1, 13]")
+    extended = "search_attempts" not in settings
+    regions = settings.get("region_attempts", 32 if extended else 0)
+    retries = settings.get("refinement_attempts", 24 if extended else 0)
+    tracking = settings.get("tracking_attempts", 12 if extended else 0)
+    for name, count, maximum in (
+        ("tracking_attempts", tracking, 12),
+        ("region_attempts", regions, 32),
+        ("refinement_attempts", retries, 24),
+    ):
+        if type(count) is not int or not 0 <= count <= maximum:
+            raise ValueError(f"{name} must be an integer in [0, {maximum}]")
     if (
         budget == 1
         or "shift_x_m" in settings
@@ -84,9 +97,25 @@ def select_grasp(model, q, times, events, lifts, settings, scene, output):
     address = model.jnt_qposadr[model.body_jntadr[root]]
     output = Path(output)
     output.mkdir(parents=True, exist_ok=True)
+    cache = {}
     attempts = []
     first = selected = None
     feedback = []
+    traces = []
+
+    def remember(candidate):
+        if not tracking:
+            return
+        physical = candidate[-2]
+        table = physical["tabletop_return"]
+        if all(x["opposed_fraction"] >= 0.6 and x["rise_m"] > 0.02 for x in table["lifts"]):
+            score = (
+                _rank(physical)
+                + float(table["passed"])
+                + 0.15 * (table["detachment_frame"] is not None)
+            )
+            traces.append((score, candidate))
+
     profiles = list(_profiles(settings))
     for index in range(budget):
         if index < len(profiles):
@@ -131,7 +160,7 @@ def select_grasp(model, q, times, events, lifts, settings, scene, output):
             )
         folder = output / str(index)
         try:
-            physics, ok, peaks = _screen(scene, folder, pose, times, trial_events, address)
+            physics, ok, peaks = _screen(scene, folder, pose, times, trial_events, address, cache)
         except FloatingPointError as exc:
             attempts.append(dict(description, index=index, simulation_error=str(exc)))
             continue
@@ -142,8 +171,35 @@ def select_grasp(model, q, times, events, lifts, settings, scene, output):
         if ok:
             selected = candidate
             break
+        remember(candidate)
         if index < len(profiles) and profile.get("approach") == "overhand":
             feedback.append((_rank(physics), candidate))
+    if selected is None and first is not None:
+        for candidates in (
+            region_search.proposals(model, q, times, events, lifts, address, regions, attempts),
+            region_search.refinements(model, times, address, feedback, attempts, retries),
+            region_search.tracking_feedback(model, times, traces, attempts, tracking, output),
+        ):
+            for entry, pose, report, trial_events, grip in candidates:
+                index = entry["index"]
+                try:
+                    physics, ok, peaks = _screen(
+                        scene, output / str(index), pose, times, trial_events, address, cache
+                    )
+                except FloatingPointError as exc:
+                    entry["simulation_error"] = str(exc)
+                    continue
+                entry.update(passed=ok, peak_frames=peaks)
+                candidate = pose, report, trial_events, grip, physics, index
+                if ok:
+                    selected = candidate
+                    break
+                if "tracking_weight" not in entry:
+                    remember(candidate)
+                if "profile" in entry:
+                    feedback.append((_rank(physics), candidate))
+            if selected is not None:
+                break
     summary = {"attempts": attempts, "accepted": selected[-1] if selected else None}
     write_json(output / "selection.json", summary)
     if first is None:

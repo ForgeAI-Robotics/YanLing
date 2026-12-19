@@ -6,6 +6,7 @@ or overwritten during integration. This does not validate autonomous balance.
 """
 
 import xml.etree.ElementTree as ET
+from copy import copy
 from pathlib import Path
 
 import numpy as np
@@ -127,6 +128,7 @@ def rollout(
     motor_policy=None,
     mechanism_reference=None,
     motor_probe_frames=None,
+    _tracking_cache=None,
 ):
     """A prefix probe keeps full policy lookahead and can never certify a rollout."""
     import mujoco
@@ -147,13 +149,22 @@ def rollout(
         raise ValueError("Substeps must be a positive integer")
     if len(times) < 2 or not np.isfinite(times).all() or np.any(np.diff(times) <= 0):
         raise ValueError("Invalid simulation clock")
+    if _tracking_cache is not None and (motor_policy is not None or motor_control is not None):
+        raise ValueError("A grasp search cache is for reference tracking only")
     if motor_policy is None:
-        model, targets = tracking_model(
-            scene,
-            output / "tracking_scene.xml",
-            max(0.004, 2 * np.max(np.diff(times)) / substeps),
-            motor_control=motor_control,
-        )
+        constant = max(0.004, 2 * np.max(np.diff(times)) / substeps)
+        if _tracking_cache is None:
+            model, targets = tracking_model(
+                scene, output / "tracking_scene.xml", constant, motor_control=motor_control
+            )
+        else:
+            # Private to a single candidate search on one immutable scene.
+            # Always clone before editing contact settings and equality targets.
+            key = (Path(scene).resolve(), constant)
+            if key not in _tracking_cache:
+                _tracking_cache[key] = tracking_model(scene, output.parent / "tracking_scene.xml", constant)
+            pristine, targets = _tracking_cache[key]
+            model = copy(pristine)
     else:
         model = mujoco.MjModel.from_xml_path(str(scene))
         targets = []

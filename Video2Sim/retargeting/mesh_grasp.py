@@ -7,6 +7,7 @@ from scipy.ndimage import gaussian_filter1d
 from scipy.optimize import least_squares
 from scipy.spatial.transform import Rotation
 
+from .contact_regions import collision_ids, pad_distances, surface_id
 from .grasp import DIGITS
 
 
@@ -68,14 +69,16 @@ def _grip(m, pose, side, geom, addr, nominal, preload, pitch):
     # Warm start in O6 motor order followed by the object center in palm space.
     seed = np.r_[1.21, 0.21, 1.00, 1.04, 0.98, 0.85, 0.039, 0.0, 0.084]
 
+    parts = collision_ids(m, m.geom_bodyid[geom])
+
     def residual(x):
         _couple(m, d.qpos, motors, x[:6])
         d.qpos[addr : addr + 3] = palm + axes @ x[6:]
         mj.mj_fwdPosition(m, d)
-        gaps = np.array([mj.mj_geomDistance(m, d, g, geom, 0.08, None) for g in fingers])
+        gaps = pad_distances(m, d, fingers, parts, 0.08)
         for ct in d.contact:
-            if geom in ct.geom:
-                other = ct.geom1 if ct.geom2 == geom else ct.geom2
+            if ct.geom1 in parts or ct.geom2 in parts:
+                other = ct.geom1 if ct.geom2 in parts else ct.geom2
                 if other in fingers:
                     j = fingers.index(other)
                     gaps[j] = min(gaps[j], ct.dist)
@@ -168,10 +171,7 @@ def _pinch(m, pose, side, geom, addr, rotation, *, offset=None, preload=0.0018):
     import mujoco as mj
 
     fingers = [m.body(f"{side}_o6_{digit}_distal").id for digit in DIGITS]
-    pads = [
-        int(np.flatnonzero((m.geom_bodyid == b) & (m.geom_contype != 0))[0])
-        for b in fingers
-    ]
+    pads = [int(np.flatnonzero((m.geom_bodyid == b) & (m.geom_contype != 0))[0]) for b in fingers]
     d = mj.MjData(m)
     d.qpos[:] = pose
     mj.mj_fwdPosition(m, d)
@@ -188,21 +188,21 @@ def _pinch(m, pose, side, geom, addr, rotation, *, offset=None, preload=0.0018):
     d.qpos[addr + 3 : addr + 7] = orientation.as_quat(scalar_first=True)
     seed = np.array([1.26, 0.32, 0.59, 0.57, 0.50, 0.43])
 
+    parts = collision_ids(m, m.geom_bodyid[geom])
+
     def residual(values):
         _couple(m, d.qpos, motors, values)
         mj.mj_fwdPosition(m, d)
-        gaps = np.array([mj.mj_geomDistance(m, d, g, geom, 0.05, None) for g in pads])
+        gaps = pad_distances(m, d, pads, parts, 0.05)
         for ct in d.contact:
-            if geom in ct.geom:
-                other = ct.geom1 if ct.geom2 == geom else ct.geom2
+            if ct.geom1 in parts or ct.geom2 in parts:
+                other = ct.geom1 if ct.geom2 in parts else ct.geom2
                 if other in pads:
                     j = pads.index(other)
                     gaps[j] = min(gaps[j], ct.dist)
         return np.r_[gaps + preload, 0.02 * (values[0] - seed[0]), 0.001 * (values - seed)]
 
-    fit = least_squares(
-        residual, seed, bounds=m.jnt_range[motors].T, diff_step=1e-4, max_nfev=32
-    )
+    fit = least_squares(residual, seed, bounds=m.jnt_range[motors].T, diff_step=1e-4, max_nfev=32)
     errors = residual(fit.x)[:5]
     if np.max(np.abs(errors)) > 0.001:
         raise ValueError("Unable to fit opposing O6 pads to the transverse mesh")
@@ -360,7 +360,7 @@ def _solve(m, source, times, events, settings, supports):
         q[:, 2] -= extra_flexion
         q = _stance(m, q, supports)
     points = _hand_path(m, q, side)
-    geom = int(np.flatnonzero((m.geom_bodyid == body) & (m.geom_contype != 0))[0])
+    geom = surface_id(m, body)
     # A flatter wrist and higher grasp keep the little finger clear on short meshes.
     pinch = events[-1].get("overhand_pinch", False)
     approach = settings.get("approach", "observed")
@@ -369,7 +369,26 @@ def _solve(m, source, times, events, settings, supports):
     preload = float(settings.get("preload", 0.002))
     if not 0 < preload <= 0.003:
         raise ValueError("Invalid mesh preload")
-    if approach in ("overhand", "lateral"):
+    patch = None
+    region = settings.get("region")
+    if region is not None:
+        from .contact_regions import align_pair, proposals
+
+        initial, vertices, pairs = proposals(
+            m, q[0], geom, addr, events[0], alternative=settings.get("alternative", False)
+        )
+        if type(region) is not int or region < 0 or region >= len(pairs):
+            raise ValueError("No opposing surface pair for this region")
+        pair = pairs[region]
+        q[:, addr : addr + 7], vertices, offset = align_pair(
+            initial, vertices, pair, settings.get("reverse", False)
+        )
+        count = settings.get("finger_count", 2)
+        if type(count) is not int or not 1 <= count <= 4:
+            raise ValueError("Invalid number of opposing fingers")
+        patch = (offset, pair["width"], count)
+        pinch = True
+    elif approach in ("overhand", "lateral"):
         from .contact_search import register
 
         q[:, addr : addr + 7], vertices = register(
@@ -408,6 +427,7 @@ def _solve(m, source, times, events, settings, supports):
             preload,
             deep=settings.get("deep", False),
             balanced=settings.get("balanced", False),
+            patch=patch,
         )
     elif flat:
         angle, length = flat
@@ -512,8 +532,19 @@ def _solve(m, source, times, events, settings, supports):
         "initial_center_m": center.tolist(),
         "initial_quaternion_wxyz": q[0, addr + 3 : addr + 7].tolist(),
         "approach": approach,
+        "region": None
+        if patch is None
+        else {
+            "index": region,
+            "contacts_m": pair["contacts"].tolist(),
+            "width_m": pair["width"],
+            "finger_count": patch[2],
+            "frame": "level_before_yaw",
+        },
         "flat_pinch": bool(flat),
-        "placement_source": "manual" if "shift_x_m" in settings and approach == "observed" else placement,
+        "placement_source": "manual"
+        if "shift_x_m" in settings and approach == "observed"
+        else placement,
         "extra_pelvis_lowering_m": extra_flexion,
         "image_anchor_bindings": [e["image_anchor_binding"] for e in events],
         "motor_targets_rad": fit[:6].tolist(),
@@ -649,7 +680,8 @@ def observed_lifts(m, q, times, events, process, observed):
         # A return candidate can be checked physically even if final separation
         # is occluded. Do not add a release to the source observations.
         supports = [
-            o["id"] for o in (process or {}).get("objects", [])
+            o["id"]
+            for o in (process or {}).get("objects", [])
             if o.get("role") == "interaction_dependency"
         ]
         if len(lifts) != 1 or len(supports) != 1 or lifts[0].get("confidence", 0) < 0.9:
@@ -679,16 +711,24 @@ def observed_lifts(m, q, times, events, process, observed):
     if (
         j < 0
         or m.jnt_type[j] != mj.mjtJoint.mjJNT_FREE
-        or len(geoms) != 1
-        or m.geom_type[geoms[0]] != mj.mjtGeom.mjGEOM_MESH
+        or not len(geoms)
+        or np.any(m.geom_type[geoms] != mj.mjtGeom.mjGEOM_MESH)
         or not np.allclose(m.body_pos[body], 0.0)
         or not np.allclose(m.body_quat[body], [1, 0, 0, 0])
     ):
         return None
     # Reject assemblies and shapes outside the tested compact mesh envelope.
-    if np.count_nonzero((m.body_weldid[m.geom_bodyid] == root) & (m.geom_contype != 0)) != 1:
+    if np.count_nonzero((m.body_weldid[m.geom_bodyid] == root) & (m.geom_contype != 0)) != len(
+        geoms
+    ):
         return None
-    size = m.geom_size[geoms[0]]
+    try:
+        surface = surface_id(m, body)
+    except ValueError:
+        return None
+    if m.geom_type[surface] != mj.mjtGeom.mjGEOM_MESH:
+        return None
+    size = m.geom_size[surface]
     compact = 0.014 <= size[0] <= size[1] <= 0.038 and 0.035 <= size[2] <= 0.12
     # Only expand eligibility when the source confirms the return to a static support.
     searchable = (
@@ -697,8 +737,8 @@ def observed_lifts(m, q, times, events, process, observed):
     if not (compact or searchable):
         return None
     a = m.jnt_qposadr[j]
-    flat = _flat_mesh(m, q[0], geoms[0])
-    pinch = flat is not None or _overhand_shape(m, q[0], geoms[0])
+    flat = _flat_mesh(m, q[0], surface)
+    pinch = flat is not None or _overhand_shape(m, q[0], surface)
     if not pinch and (not releases or abs(q[0, a + 3]) < 0.94):
         return None
     points = _hand_path(m, q, side)
@@ -799,10 +839,10 @@ def diagnose(m, result, times, events, lifts, fit, clearance):
                 residual.append(float(np.max(abs(data.geom_xpos[pads, 2] - m.geom_size[pads, 0]))))
         errors.append(float(max(residual, default=0.0)))
     support = audit(m, result, times, events)
-    geom = int(np.flatnonzero((m.geom_bodyid == body) & (m.geom_contype != 0))[0])
+    geoms = collision_ids(m, body).tolist()
     intervals = [
         {key: e[key] for key in ("effector", "start_frame", "end_frame", "event_id")}
-        | {"grip_geoms": [geom]}
+        | {"grip_geoms": geoms}
         for e in lifts
     ]
     return result, {

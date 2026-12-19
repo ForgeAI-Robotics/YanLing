@@ -118,6 +118,26 @@ class PhysicalReplayTests(unittest.TestCase):
             self.assertEqual(report["active_object_state_writes"], 0)
             self.assertEqual(report["object_welds_added"], 0)
 
+    def test_cached_search_does_not_carry_targets_between_replays(self):
+        import mujoco
+
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp)
+            scene = p / "scene.xml"
+            scene.write_text(SCENE)
+            model = mujoco.MjModel.from_xml_path(str(scene))
+            q = np.tile(model.qpos0, (6, 1))
+            times = np.arange(len(q)) / 30
+            changed = q.copy()
+            changed[:, model.joint("finger_joint").qposadr[0]] = 0.2
+            cache = {}
+            with patch("Video2Sim.simulation.constraints.tracking_model", wraps=tracking_model) as compile_scene:
+                rollout(scene, changed, times, [], p / "a", _tracking_cache=cache)
+                _, actual = rollout(scene, q, times, [], p / "b", _tracking_cache=cache)
+                self.assertEqual(compile_scene.call_count, 1)
+            _, expected = rollout(scene, q, times, [], p / "original")
+            np.testing.assert_array_equal(actual, expected)
+
     def test_only_robot_joints_are_tracked(self):
         with tempfile.TemporaryDirectory() as tmp:
             p = Path(tmp)

@@ -10,7 +10,8 @@ metric pose or recover hidden changes in finger contact.
 
 ## Setup
 
-Use the Video2Sim runtime with MuJoCo, NumPy, SciPy and trimesh. Obtain
+Use the Video2Sim runtime with MuJoCo, NumPy and SciPy. Install the mesh
+dependencies with `python -m pip install -e '.[mesh]'`. Obtain
 the assets under their dataset licence. Keep meshes and footage local.
 Add entries like the following to a copy of the scene configuration.
 Use an absolute path, the actual file digest and the metric extents after
@@ -43,6 +44,25 @@ for eligible RGB reference replays, including older configurations that
 omit the key. Set `"upright_mesh_grasp": false` to disable it. A missing
 or ambiguous grasp follows the general contact path. Native animation
 and motor replay keep their existing behavior.
+
+## Collision geometry
+
+By default a directly attached free rigid part bound from PLY is checked for
+concavity. Closed meshes occupying at least 92% of the convex hull volume
+keep the single hull. CoACD proposes up to 24 regions for other meshes.
+Original triangles are assigned to the closest proposed region before
+building each hull, keeping the original support extents. Degenerate slivers
+are merged into a neighbour. A small cavity can still be lost. Inspect
+the active collision geometry when a thin feature determines the grasp.
+
+The original surface supplies image-ray intersections, mass and inertia.
+The additional collision parts have zero mass, are invisible, and inherit
+the contact settings on the same rigid body. A local cache under
+`assets/collision/` keys unscaled geometry by vertices, faces, CoACD version
+and solver options. The mesh binding records the component count and key.
+Set `"convex_decomposition": false` on a binding to reproduce its single
+hull. Static supports are unchanged. Multi-part articulated tools are outside
+the grasp solver's scope.
 
 ## Evidence and placement
 
@@ -114,12 +134,12 @@ without a grasp weld or subsequent object pose writes.
 
 For an eligible RGB reference, the default search tries the observed
 placement first. A confirmed return to a fixed support also permits a
-single collision mesh with MuJoCo half-extents of at least 6 mm, a median
+single source mesh with MuJoCo half-extents of at least 6 mm, a median
 half-extent up to 65 mm and a maximum up to 140 mm. The additional range
 does not apply to a missing release. The source hand, event IDs, contact
 windows and release evidence stay fixed.
 
-The search has nine geometric proposals and up to four feedback proposals.
+The first phase has nine geometric proposals and up to four feedback proposals.
 It considers the original registration, wrist-based horizontal placement,
 a lateral approach, and overhand grasps from both ends of a footprint.
 It can rotate the object onto another stable face. This may change its
@@ -131,7 +151,27 @@ pad distances, support clearance and a penalty for loading the same side.
 Each wrist proposal is tracked along the arm and waist. Some candidates
 limit the nominal rise to 68 or 49 mm to reduce slip.
 
-Each feasible proposal gets a separate MuJoCo integration. Only the initial
+If a feasible grasp fails, a second phase samples the triangle surface
+deterministically by area. It searches opposing pairs within the friction
+cones, prioritising accessible spans near the centre of mass and any measured
+image anchor. The hand solver varies thumb direction, wrist pitch and
+finger count. It measures each pad against the entire collision union.
+Some alternatives use another balanced side face. Up to 32 additional
+geometric fits are considered. Within each pair of feasible proposals a
+linear friction-cone load fit ranks the nominal peak. This estimate alone
+cannot certify force closure or reject a grip. A fitted candidate can remain
+unplayed when its partner passes first.
+
+The next phase tries up to 24 adjustments on the two highest ranked
+overhand seeds. It changes finger unloading, clearance on approach and
+withdrawal, or the initial horizontal registration by up to 2.4 mm.
+A final phase retries up to three promising traces at four feedback weights.
+It moves the six O6 drives toward the angles achieved in the integrated replay,
+smooths tracking error over time and recomputes coupled joint targets. The
+base, object pose and event times remain untouched by this adjustment.
+A single pristine tracking scene is compiled per search and cloned before
+each replay so that contact settings and robot targets cannot leak.
+Each screened proposal gets a separate MuJoCo integration. Only the initial
 object pose enters the search replay. A candidate must pass the physical
 checks below and have exactly one matching rise peak per observed lift.
 If the first proposals fail, the two most promising overhand traces can
@@ -152,12 +192,14 @@ clearance describe the proposal before adjustment. Use the physical
 trajectory for the executed contact and penetration measurements.
 
 To limit compute, set `upright_mesh_grasp` to an object such as
-`{"search_attempts": 5}`. The budget includes infeasible proposals.
+`{"search_attempts": 5}`. An explicit base budget disables
+the extensions unless separate budgets are supplied. The base range is
+1–13. Use `region_attempts` (0–32), `refinement_attempts` (0–24) and `tracking_attempts` (0–12) to limit
+the additional work independently. Budgets include infeasible proposals.
 A value of 1 keeps the previous single-fit path, as do an explicit
 horizontal shift, custom pitch, nondefault yaw or specified approach.
 The normal downstream replay remains enabled. The search has no provider
-dependency. It cannot reconstruct a missing event from ambiguous RGB or
-model a cavity filled by a convex collision hull.
+dependency. It cannot reconstruct a missing event from ambiguous RGB.
 
 ## Interpreting a run
 
@@ -193,4 +235,5 @@ Run the CPU regressions with the Video2Sim environment active.
 ```bash
 python -m unittest discover -s tests -p test_mesh_grasp.py -v
 python -m unittest discover -s tests -p test_contact_search.py -v
+python -m unittest discover -s tests -p test_grasp_regions.py -v
 ```

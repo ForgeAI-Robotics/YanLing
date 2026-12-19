@@ -5,6 +5,7 @@ from scipy.optimize import least_squares
 from scipy.spatial import ConvexHull, QhullError
 from scipy.spatial.transform import Rotation
 
+from .contact_regions import collision_ids, pad_distances
 from .grasp import DIGITS
 
 
@@ -32,7 +33,14 @@ def resting_transform(vertices, centroid, *, transverse=True, reverse=False, alt
     if not allowed.any():
         raise ValueError("No nearby stable support on the mesh hull")
     rank = -normals[:, 2] + 1.5 * np.clip(margin, 0, 0.02)
-    if alternative:
+    if alternative == "side":
+        valid = (margin >= -1e-6) & (abs(normals[:, 2]) < 0.65)
+        if not valid.any():
+            raise ValueError("No balanced side face")
+        height = -np.sum(normals * centroid, axis=1) - hull.equations[:, 3]
+        rank = 4 * np.minimum(margin, 0.01) - abs(height - 0.034)
+        allowed = valid
+    elif alternative:
         # When a low resting profile gives no space for the pads, test a different
         # balanced face. Keep the original mesh, scale, centre of mass and support.
         other = (margin >= -1e-7) & (normals[:, 2] > -0.8)
@@ -49,6 +57,9 @@ def resting_transform(vertices, centroid, *, transverse=True, reverse=False, alt
             axis * np.arccos(np.clip(-normal[2], -1.0, 1.0)) / max(np.linalg.norm(axis), 1e-12)
         )
     points = level.apply(vertices[hull.vertices])
+    if alternative == "side":
+        short = np.linalg.eigh(np.cov(points[:, :2].T))[1][:, 0]
+        return Rotation.from_euler("z", -np.arctan2(short[1], short[0]) + np.pi * reverse) * level
     # Minimum-area rectangle of the footprint, invariant to mesh tessellation.
     xy = points[ConvexHull(points[:, :2]).vertices, :2]
     boundary = np.roll(xy, -1, axis=0) - xy
@@ -84,7 +95,18 @@ def register(model, pose, geom, address, reverse=False, alternative=False):
 
 
 def fit_pinch(
-    model, pose, side, geom, address, vertices, pitch, preload, *, deep=False, balanced=False
+    model,
+    pose,
+    side,
+    geom,
+    address,
+    vertices,
+    pitch,
+    preload,
+    *,
+    deep=False,
+    balanced=False,
+    patch=None,
 ):
     """Jointly fit O6 closure and object translation with pad and support costs."""
     import mujoco as mj
@@ -116,6 +138,11 @@ def fit_pinch(
         tips.append(v[ConvexHull(v).vertices].astype(float))
     width, length, height = np.ptp(vertices, axis=0)
     count = int(np.clip(np.rint(length / 0.019), 1, 4))
+    shift = np.zeros(3)
+    if patch is not None:
+        shift, width, count = patch
+        vertices = vertices - shift
+        height = max(0.008, -2 * vertices[:, 2].min())
     selected = np.arange(1 + count)
     sign = 1 if side == "right" else -1
     offset = np.array(
@@ -132,12 +159,13 @@ def fit_pinch(
     lower = np.r_[low, 0.062, -0.05, -0.128]
     upper = np.r_[high, 0.144, 0.05, -0.051]
     bottom = vertices[:, 2].min()
+    parts = collision_ids(model, model.geom_bodyid[geom])
 
     def residual(x):
         _couple(model, data.qpos, motors, x[:6])
-        data.qpos[address : address + 3] = pos + relative @ x[6:]
+        data.qpos[address : address + 3] = pos + relative @ (x[6:] - shift)
         mj.mj_fwdPosition(model, data)
-        gaps = np.array([mj.mj_geomDistance(model, data, g, geom, 0.08, None) for g in pads])
+        gaps = pad_distances(model, data, pads, parts, 0.08)
         clearance = []
         z = relative[:, 2]
         for g, v in zip(pads, tips, strict=True):
@@ -157,6 +185,16 @@ def fit_pinch(
                 z_cost = 0.22 * (np.array(clearance)[selected] - max(0.002, 0.5 * height - 0.004))
                 bias *= 0.4
             extra = np.r_[z_cost, bias, balance]
+            if patch is not None:
+                # Distal phalanges are wider than the commanded negative gap.
+                # Keep the thumb and the finger group near opposite patch ends.
+                thumb = locations[0]
+                fingers = locations[1 : count + 1].mean(axis=0)
+                extra = np.r_[
+                    extra,
+                    0.14 * (thumb + [0.5 * width + 0.006, 0, 0]),
+                    0.14 * (fingers - [0.5 * width + 0.006, 0, 0]),
+                ]
         else:
             extra = []
         return np.r_[
@@ -177,7 +215,8 @@ def fit_pinch(
         diff_step=0.00015,
         x_scale="jac",
     )
-    costs = residual(fit.x)[(2 * len(selected) + 2 if deep else 0) :]
+    # The contact block is followed by two five-pad penalties and ten prior terms.
+    costs = residual(fit.x)[-(len(selected) + 2 * len(pads) + 10) :]
     if max(abs(costs[:2])) > 0.002:
         raise ValueError("No opposing thumb and finger solution on the support")
-    return np.r_[fit.x[:6], wrist.T @ fit.x[6:]], wrist, costs[: len(selected)]
+    return np.r_[fit.x[:6], wrist.T @ (fit.x[6:] - shift)], wrist, costs[: len(selected)]

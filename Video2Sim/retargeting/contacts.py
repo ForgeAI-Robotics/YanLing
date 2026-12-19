@@ -609,7 +609,17 @@ def bind_image_anchors(
         mujoco.mj_fwdPosition(model, data)
         distances = []
         meshes = []
-        for geom in np.flatnonzero((model.geom_bodyid == part) & (model.geom_contype != 0)):
+        geometries = np.flatnonzero((model.geom_bodyid == part) & (model.geom_contype != 0))
+        if len(geometries) > 1:
+            from .contact_regions import surface_id
+
+            # Back-project into the visible surface, including concavities left
+            # unresolved by the collision approximation. Preserve other assemblies.
+            try:
+                geometries = [surface_id(model, part)]
+            except ValueError:
+                pass
+        for geom in geometries:
             if model.geom_type[geom] == mujoco.mjtGeom.mjGEOM_MESH:
                 meshes.append(int(geom))
                 distance = mujoco.mj_rayMesh(model, data, int(geom), eye, ray)

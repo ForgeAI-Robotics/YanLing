@@ -56,6 +56,18 @@ def bind_meshes(root, bindings, output, scale):
         geom.attrib.pop("size")
         geom.set("type", "mesh")
         geom.set("mesh", mesh_name)
+        count, key = 0, None
+        owner = root.find(f".//body[@name='object_{obj}']")
+        if (
+            binding.get("convex_decomposition", True)
+            and owner is not None
+            and owner.find("freejoint") is not None
+            and body in list(owner)
+        ):
+            from .convex_decomposition import attach_parts, collision_parts
+
+            parts, key = collision_parts(trimesh.load(path, force="mesh"), folder / "collision")
+            count = attach_parts(root, body, geom, parts, scale)
         records.append(
             {
                 "body": name,
@@ -63,6 +75,8 @@ def bind_meshes(root, bindings, output, scale):
                 "file": source.name,
                 "input_size_m": mesh.extents.tolist(),
                 "simulation_size_m": (scale * mesh.extents).tolist(),
+                "collision_parts": count or 1,
+                "decomposition_key": key,
                 "motion_source": "vision_proposal",
             }
         )
