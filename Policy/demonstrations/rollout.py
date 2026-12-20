@@ -8,6 +8,10 @@ from Video2Sim.simulation.g1 import MotorReplay
 from Video2Sim.simulation.o6 import PositionControl
 
 
+class UnstableTrial(ValueError):
+    """A failed physical rollout, distinct from an invalid profile or model."""
+
+
 def limited_tracker(ctrl, fraction, slew):
     raw = ctrl.tracker
     previous = inner = None
@@ -32,13 +36,23 @@ def limited_tracker(ctrl, fraction, slew):
 
 def simulate(m, policy, servo_cfg, initial, command, slew, profile, reference, fault, retreat=None):
     task = profile["task"]
+    if m.nu != 41 or not np.isclose(m.opt.timestep, 0.002, rtol=0, atol=1e-12):
+        raise ValueError("Expected a 41-actuator G1 with a 2 ms physics step")
+    carry = None
+    if task == "carry":
+        from .carry import CarryAudit
+
+        carry = CarryAudit(m, profile["events"], reference)
     full = np.vstack([command, np.repeat(command[-1:], 100, axis=0)])
     hand = PositionControl(m, servo_cfg)
-    ctrl = MotorReplay(m, policy, full, np.arange(len(full)) / 50.0, hand)
+    retention = task if task in ("jug", "pedal") else None
+    ctrl = MotorReplay(m, policy, full, np.arange(len(full)) / 50.0, hand, retention=retention)
     ctrl.tracker = limited_tracker(ctrl, profile.get("torque_fraction"), slew)
     idx = np.r_[ctrl.q, hand.addresses]
     alternate = None
     if retreat is not None:
+        if task != "chair":
+            raise ValueError("Chair retreat requires the chair observation model")
         decision = profile["decision"]
         if not np.array_equal(command[: decision + 10], retreat[: decision + 10]):
             raise ValueError("Recovery changes the pre-decision preview")
@@ -60,7 +74,6 @@ def simulate(m, policy, servo_cfg, initial, command, slew, profile, reference, f
     for replay in (False, True):
         d = mj.MjData(m)
         d.qpos[:] = initial
-        mj.mj_forward(m, d)
         poses = []
         vel = []
         bodies = []
@@ -73,9 +86,15 @@ def simulate(m, policy, servo_cfg, initial, command, slew, profile, reference, f
             from Policy.native.grasp import JugGrasp
 
             jug = JugGrasp(m, d, {"q": idx})
+            fingers_ids = [
+                m.body(f"right_o6_{digit}_distal").id
+                for digit in ("thumb", "index", "middle", "ring", "pinky")
+            ]
         if task == "pedal":
-            paper = m.equality(profile["paper_constraint"]).id
+            paper = m.equality("right_o6_pregrasped_paper").id
+            d.eq_active[paper] = True
             count = 0
+        mj.mj_forward(m, d)
         for i, frame in enumerate(full):
             poses.append(d.qpos.copy())
             vel.append(d.qvel.copy())
@@ -104,7 +123,7 @@ def simulate(m, policy, servo_cfg, initial, command, slew, profile, reference, f
             if task == "jug":
                 jug.step(fingers)
                 held.append(jug.active)
-                tips.append(d.xpos[profile["finger_bodies"]] - d.geom("task_jug_neck").xpos)
+                tips.append(d.xpos[fingers_ids] - d.geom("task_jug_neck").xpos)
             if task == "pedal":
                 count = (
                     count + 1 if fingers[-4:].mean() < 0.4 and d.qpos[idx[-4:]].mean() < 0.5 else 0
@@ -124,6 +143,8 @@ def simulate(m, policy, servo_cfg, initial, command, slew, profile, reference, f
                 hand.apply(d, frame)
                 mj.mj_step(m, d)
                 if replay:
+                    if carry is not None:
+                        carry.sample(d, i)
                     for c in d.contact:
                         if c.dist <= 0 and c.efc_address >= 0:
                             a, b = c.geom
@@ -132,8 +153,13 @@ def simulate(m, policy, servo_cfg, initial, command, slew, profile, reference, f
                             if pairs[a, b] >= 0:
                                 flags[pairs[a, b]] = 1
             contacts.append(flags)
-            if d.warning.number.any() or d.qpos[2] < 0.25 or not np.isfinite(d.qpos).all():
-                raise ValueError(f"Unstable at tick {i}")
+            if (
+                d.warning.number.any()
+                or d.qpos[2] < 0.25
+                or not np.isfinite(d.qpos).all()
+                or not np.isfinite(d.qvel).all()
+            ):
+                raise UnstableTrial(f"Unstable at tick {i}")
             if not replay:
                 targets.append(np.r_[ctrl.reference, fingers])
         if not replay:
@@ -162,6 +188,7 @@ def simulate(m, policy, servo_cfg, initial, command, slew, profile, reference, f
         np.array(palms),
         unsafe,
         metrics.desk_error(d) if task == "chair" else None,
+        carry=carry.report(original) if carry is not None else None,
     )
     if fault:
         veto = metrics.fault_veto(
@@ -173,6 +200,28 @@ def simulate(m, policy, servo_cfg, initial, command, slew, profile, reference, f
         )
         if veto:
             audit["veto"].append(veto)
+    if task == "pedal":
+        detached = np.flatnonzero(~np.asarray(held))
+        audit["retention_release_tick"] = int(detached[0]) if detached.size else None
+        if not held[0] or held[-1] != fault:
+            audit["veto"].append("paper_retention")
+    if task == "jug":
+        captured = np.flatnonzero(held)
+        audit["capture_tick"] = int(captured[0]) if captured.size else None
+        if (
+            fault
+            and captured.size
+            or not fault
+            and (not captured.size or not all(held[captured[0] :]))
+        ):
+            audit["veto"].append("jug_retention")
+    if task == "carry":
+        from Video2Sim.simulation.leg_quality import leg_quality
+
+        legs = leg_quality(m, ref, original, np.arange(len(ref)) / 50.0, profile["events"])
+        audit["legs"] = legs
+        if not legs.get("stance_preserved", False):
+            audit["veto"].append("stance")
     if braced:
         audit["veto"].append("asset_support")
     if not np.isfinite(error) or error >= 1e-7:

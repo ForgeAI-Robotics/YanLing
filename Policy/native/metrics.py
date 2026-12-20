@@ -20,6 +20,7 @@ OBJECTS = {
     "pedal": ["pedal", "reference_paper", "bin"],
     "chair": ["task_chair_base", "desk"],
     "jug": ["task_water_jug"],
+    "carry": [],
 }
 
 
@@ -77,6 +78,8 @@ def measure(
     unsafe_floor=False,
     desk_angle=None,
     approach_steps=0,
+    *,
+    carry=None,
 ):
     n = len(u)
     full = n == len(ref) - 1
@@ -187,6 +190,13 @@ def measure(
             "lift_min_last15": float(lift[-15:].min()),
             "peak_lift": float(lift.max()),
         }
+    elif task == "carry":
+        if failed or carry is None:
+            raise ValueError("A single carry requires a measured interaction audit")
+        milestone = carry["loaded"]
+        interaction = carry["passed"]
+        retreat = False
+        details["carry"] = carry
     else:
         travel = ref[-1, 58:60] - ref[0, 58:60]
         xy = q[-1, 58:60] - q[0, 58:60]

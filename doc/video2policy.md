@@ -47,7 +47,8 @@ The pilot has only been validated with the matching reconstruction cache.
    the tracker. Check contact, movement, release, stability, speed, joint
    range and the two-second tail. Require state error below 1e-7. Reject a
    missing motor reaction. A rejected pair can try up to three other nearby
-   parameter seeds. Unverified cases cannot form a training bank.
+   parameter seeds before bounded cross-entropy search. Unverified cases
+   cannot form a training bank.
 4. Store motor and state arrays under `policy/motor-chair/intermediate`.
    Read `policy/motor-chair/results/result.json` for the active attempt.
    Each of the 13 layouts contributes a normal and a recovery-only episode.
@@ -68,3 +69,79 @@ python -m Policy.demonstrations "$RUN/video-to-sim/search/results/result.json" -
 python scripts/check_run_layout.py "$RUN" --load-scenes
 python -m unittest discover -s tests -p 'test_video2policy.py' -v
 ```
+
+## Frozen motor recovery
+
+The chair generator now runs cross-entropy optimization automatically when the
+nearest layout seeds fail. It keeps every requested layout fixed. For each
+failed pair, sample 12 corrections about the best measured seed, retain four
+elites including the incumbent when competitive, and update the mean and
+standard deviation. The initial scales are in `Policy/native/calibration.py`.
+The search clips deviations to three initial standard deviations and retains
+20% of the initial scale per update. It stops searching a layout once both
+conditions pass, with a budget of five rounds. If the normal push passes but
+withdrawal fails, a second search varies only retreat duration and height.
+Every candidate uses forward simulation with a floating G1. Final selection
+reruns both conditions and independently integrates the saved 41 motor targets.
+
+Inspect `initial.json`, `cem_*.json`, optional `withdraw_*.json` and `final.json`
+in the attempt directory. A failed trial can inform the next search. Only a
+complete verified set of 13 normal and 13 obstructed trials can be indexed.
+The blocked motion uses the measured response, never a fault flag as input.
+
+### A single nominal interaction
+
+The scalar API also supports a free-object lift and set-down (`carry`) and
+the previously calibrated `pedal` and `jug` scenes. Use this inside the owning
+run with the scalar environment, a registered BONES-SEED 100K tracker and a
+new output directory. The following example takes a reviewed manifest path
+in `source` and an unused attempt path in `output`.
+
+```python
+import json
+from pathlib import Path
+
+from Policy.demonstrations.single import recover_one
+from Video2Sim.review import load_reference
+from Video2Sim.simulation.boneseed import Boneseed
+
+config = json.loads(Path("config/video2sim.json").read_text())
+_, model, arrays, events = load_reference(source)
+result = recover_one(
+    "carry", model, arrays, events, Boneseed(config["boneseed_bundle"]),
+    config["replay"]["actuation"]["o6"], output,
+)
+print(result["screen"], result.get("motor_path"))
+```
+
+Use 2 ms MuJoCo steps, 29 body and 12 O6 torque actuators. The input arrays
+contain `time_s` and `qpos`. The optimizer resamples at 50 Hz, uses a static
+initial XY placement and adjusts the reference before each trial. It never
+moves the object during integration. With `carry`, supply a single free body
+after the 58 G1 coordinates. Each annotated hand grasp needs a local contact
+point, a start, an opening and an end frame. The lift must exceed the initial
+height by at least 5 cm and return near its starting height. The audit checks
+loaded contact, sustained lift, placement within 5 cm, detachment, penetration,
+support, joint limits, speed and the two-second standing tail. A missing
+stance measurement rejects the carry. This adapter does not interpret other
+mechanisms or multi-object tasks.
+
+For `pedal` or `jug`, supply the task-specific calibrated MuJoCo model. An
+optional `command` is a 50 Hz reference in scene coordinate order. An optional
+`shift` gives the nominal object XY translation in metres. The search adds up
+to 4.5 cm per axis to that translation. Existing task timings assume the
+original recordings. The two scenes require an initially disabled weld from
+`right_o6_hand_base_link` to the corresponding free object. Only the named
+pair is allowed in its matching mode.
+
+| Task | Weld | Physical assumption |
+|---|---|---|
+| pedal | `right_o6_pregrasped_paper` | Start with `reference_paper` held. Release after two successive ticks of commanded and measured opening. |
+| jug | `o6_jug_no_slip` | Capture `task_water_jug` only after two ticks of opposing contacts and measured closure. Opening releases the measured anchor. |
+
+The jug helper imports Warp. Neither rule supplies external body support.
+The carry adapter has no retention weld. A single replay records its search
+and audit in `result.json`. Only a passing independent replay produces
+`motors.npz`. It includes the measured poses, velocities, motor addresses and
+41 targets at 50 Hz. This is a nominal simulation diagnostic. It cannot
+publish a paired bank, approve training or qualify hardware.

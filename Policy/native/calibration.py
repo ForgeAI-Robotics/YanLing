@@ -93,7 +93,6 @@ def refine(task, initial, evaluate_batch, *, seed=462, epochs=5, record=None):
         range(len(cases))
     ):
         raise ValueError("Expected ordered 13-layout calibration panel")
-    rng = np.random.default_rng(seed)
     std = np.array(
         [
             0.025,
@@ -106,29 +105,64 @@ def refine(task, initial, evaluate_batch, *, seed=462, epochs=5, record=None):
             0.014,
         ]
     )
-    mus = np.zeros((len(cases), 8))
+    return cross_entropy(cases, best, std, evaluate_batch, seed=seed, epochs=epochs, record=record)
+
+
+def cross_entropy(cases, initial, scale, evaluate_batch, *, seed=462, epochs=5, record=None):
+    """Fit corrections about the best measured seed. Only the final call may export."""
+    best = list(initial)
+    std = np.asarray(scale, float)
+    centers = np.asarray([row["params"] for row in best], float)
+    if (
+        not best
+        or [r["case"] for r in best] != list(range(len(cases)))
+        or std.ndim != 1
+        or not std.size
+        or np.any(std <= 0)
+        or centers.shape != (len(cases), len(std))
+        or not np.isfinite(std).all()
+        or not np.isfinite(centers).all()
+        or epochs < 0
+    ):
+        raise ValueError("Invalid CEM panel, scale or initial parameters")
+    rng = np.random.default_rng(seed)
+    mus = centers.copy()
     sds = np.tile(std, (len(cases), 1))
+
+    def evaluate(jobs):
+        rows = list(evaluate_batch(jobs))
+        if len(rows) != len(jobs) or any(
+            row["case"] != job[0]
+            or not np.array_equal(row["params"], job[2])
+            or not np.isfinite(row["rank"])
+            for job, row in zip(jobs, rows, strict=True)
+        ):
+            raise ValueError("Missing, reordered or invalid CEM evaluation")
+        return rows
+
     for epoch in range(epochs):
         jobs = []
         for i, r in enumerate(best):
             if r["screen"]:
                 continue
-            pop = rng.normal(mus[i], sds[i], (12, 8)).clip(-3 * std, 3 * std)
+            pop = rng.normal(mus[i], sds[i], (12, len(std)))
+            pop = np.clip(pop, centers[i] - 3 * std, centers[i] + 3 * std)
             jobs.extend((i, cases[i], x, False) for x in pop)
         if not jobs:
             break
-        rows = evaluate_batch(jobs)
+        rows = evaluate(jobs)
         for i, r in enumerate(best):
+            if r["screen"]:
+                continue
             elite = sorted(
                 [r] + [e for e in rows if e["case"] == i],
-                key=lambda e: e["rank"],
+                key=lambda e: (e["screen"], e["rank"]),
                 reverse=True,
             )[:4]
             best[i] = elite[0]
-            if len(elite) > 1:
-                p = np.array([e["params"] for e in elite])
-                mus[i] = p.mean(0)
-                sds[i] = 0.8 * p.std(0) + 0.2 * std
+            params = np.asarray([e["params"] for e in elite])
+            mus[i] = params.mean(0)
+            sds[i] = 0.8 * params.std(0) + 0.2 * std
         if record is not None:
             record(epoch, best)
-    return evaluate_batch([(i, cases[i], r["params"], True) for i, r in enumerate(best)])
+    return evaluate([(i, cases[i], r["params"], True) for i, r in enumerate(best)])

@@ -141,16 +141,43 @@ class Sonic:
         return self.default + self.scale * action, action
 
 
+def validate_retention(model, task):
+    """Allow only the inactive right-hand retention weld for the requested task."""
+    import mujoco
+
+    name, body = {
+        "pedal": ("right_o6_pregrasped_paper", "reference_paper"),
+        "jug": ("o6_jug_no_slip", "task_water_jug"),
+    }[task]
+    i = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_EQUALITY, name)
+    if (
+        i < 0
+        or model.eq_type[i] != mujoco.mjtEq.mjEQ_WELD
+        or model.eq_active0[i]
+        or model.eq_obj1id[i] != model.body("right_o6_hand_base_link").id
+        or model.eq_obj2id[i] != model.body(body).id
+        or model.body(body).jntnum[0] != 1
+        or model.jnt_type[model.body(body).jntadr[0]] != mujoco.mjtJoint.mjJNT_FREE
+    ):
+        raise ValueError(f"Expected an inactive right O6 weld to the free {body}")
+    return i
+
+
 class MotorReplay:
     """Observe the floating base and replay 29 body plus 12 O6 actuators."""
 
-    def __init__(self, model, policy, qpos, times, servo, *, human=None, clearance=None):
+    def __init__(
+        self, model, policy, qpos, times, servo, *, human=None, clearance=None, retention=None
+    ):
         import mujoco
 
         joints = np.asarray([model.joint(name).id for name in JOINT_NAMES])
         self.actuators = np.array([model.actuator(name).id for name in JOINT_NAMES])
         expected = np.r_[self.actuators, servo.motors]
         equality_joints = model.eq_type == mujoco.mjtEq.mjEQ_JOINT
+        allowed = equality_joints.copy()
+        if retention is not None:
+            allowed[validate_retention(model, retention)] = True
         follower = model.eq_obj1id[equality_joints]
         driver = model.eq_obj2id[equality_joints]
         if (
@@ -158,7 +185,7 @@ class MotorReplay:
             or len(expected) != model.nu
             or model.nmocap
             or np.any(model.body_gravcomp)
-            or not np.all(equality_joints)
+            or not np.all(allowed)
             or np.any(follower < 0)
             or np.any(driver < 0)
             or np.any(model.jnt_type[follower] != mujoco.mjtJoint.mjJNT_HINGE)
