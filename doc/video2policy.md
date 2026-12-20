@@ -145,3 +145,6 @@ and audit in `result.json`. Only a passing independent replay produces
 `motors.npz`. It includes the measured poses, velocities, motor addresses and
 41 targets at 50 Hz. This is a nominal simulation diagnostic. It cannot
 publish a paired bank, approve training or qualify hardware.
+
+For fixed-layout augmentation and preflight on a free rigid object, see
+[Contact-driven motor recovery](fixed-layout.md).

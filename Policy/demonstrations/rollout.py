@@ -35,6 +35,43 @@ def limited_tracker(ctrl, fraction, slew):
 
 
 def simulate(m, policy, servo_cfg, initial, command, slew, profile, reference, fault, retreat=None):
+    return _run(
+        m,
+        policy,
+        servo_cfg,
+        initial,
+        command,
+        slew,
+        profile,
+        reference,
+        fault,
+        retreat,
+        verify=True,
+    )
+
+
+def screen_event(m, policy, servo_cfg, command, slew, profile, reference):
+    """Return search evidence only. No target stream can leave this preliminary pass."""
+    if profile["task"] not in ("carry", "chair", "pivot") or not profile.get("events"):
+        raise ValueError("Expected a contact-annotated free object")
+    return _run(
+        m,
+        policy,
+        servo_cfg,
+        reference[0],
+        command,
+        slew,
+        profile,
+        reference,
+        False,
+        None,
+        verify=False,
+    )
+
+
+def _run(
+    m, policy, servo_cfg, initial, command, slew, profile, reference, fault, retreat, *, verify
+):
     task = profile["task"]
     if m.nu != 41 or not np.isclose(m.opt.timestep, 0.002, rtol=0, atol=1e-12):
         raise ValueError("Expected a 41-actuator G1 with a 2 ms physics step")
@@ -43,6 +80,15 @@ def simulate(m, policy, servo_cfg, initial, command, slew, profile, reference, f
         from .carry import CarryAudit
 
         carry = CarryAudit(m, profile["events"], reference)
+    anchors = None
+    if task in ("chair", "pivot") and "events" in profile:
+        from Video2Sim.simulation.contact_audit import ContactAudit
+
+        events = profile["events"]
+        anchors = ContactAudit(m, events, len(reference))
+        if not events or len(anchors.entries) != len(events):
+            raise ValueError("Expected object-local contact points for each chair event")
+        max_depth = 0.0
     full = np.vstack([command, np.repeat(command[-1:], 100, axis=0)])
     hand = PositionControl(m, servo_cfg)
     retention = task if task in ("jug", "pedal") else None
@@ -71,7 +117,7 @@ def simulate(m, policy, servo_cfg, initial, command, slew, profile, reference, f
     unsafe = braced = False
     error = 0.0
     original = speeds = None
-    for replay in (False, True):
+    for replay in (False, True) if verify else (False,):
         d = mj.MjData(m)
         d.qpos[:] = initial
         poses = []
@@ -98,11 +144,14 @@ def simulate(m, policy, servo_cfg, initial, command, slew, profile, reference, f
         for i, frame in enumerate(full):
             poses.append(d.qpos.copy())
             vel.append(d.qvel.copy())
-            if replay:
+            if replay or not verify:
                 bodies.append(d.xpos[ids].copy())
                 tilt.append(d.xmat[ids, 8].copy())
                 palms.append(0.5 * (d.xpos[ids[10]] + d.xpos[middle]))
-                error = max(error, abs(original[i] - d.qpos).max(), abs(speeds[i] - d.qvel).max())
+                if replay:
+                    error = max(
+                        error, abs(original[i] - d.qpos).max(), abs(speeds[i] - d.qvel).max()
+                    )
             if i == len(full) - 1:
                 break
             if not replay and alternate is not None:
@@ -142,16 +191,19 @@ def simulate(m, policy, servo_cfg, initial, command, slew, profile, reference, f
                     ctrl.apply(d)
                 hand.apply(d, frame)
                 mj.mj_step(m, d)
-                if replay:
+                if replay or not verify:
+                    if anchors is not None:
+                        anchors.sample(d, i)
+                        max_depth = max(max_depth, -float(d.contact.dist.min(initial=0)))
                     if carry is not None:
                         carry.sample(d, i)
-                    for c in d.contact:
-                        if c.dist <= 0 and c.efc_address >= 0:
-                            a, b = c.geom
-                            unsafe |= bool(floor[a, b])
-                            braced |= bool(forbidden[a, b])
-                            if pairs[a, b] >= 0:
-                                flags[pairs[a, b]] = 1
+                    contacts_now = d.contact
+                    live = (contacts_now.dist <= 0) & (contacts_now.efc_address >= 0)
+                    a, b = contacts_now.geom[live].T
+                    unsafe |= bool(floor[a, b].any())
+                    braced |= bool(forbidden[a, b].any())
+                    active = pairs[a, b]
+                    flags[active[active >= 0]] = 1
             contacts.append(flags)
             if (
                 d.warning.number.any()
@@ -215,7 +267,14 @@ def simulate(m, policy, servo_cfg, initial, command, slew, profile, reference, f
             and (not captured.size or not all(held[captured[0] :]))
         ):
             audit["veto"].append("jug_retention")
-    if task == "carry":
+    if anchors is not None:
+        audit["contact_points"] = anchors.report()
+        audit["penetration_m"] = max_depth
+        if max_depth > 0.01:
+            audit["veto"].append("penetration")
+        if not all(e["passed"] for e in audit["contact_points"]):
+            audit["veto"].append("loaded_contact_points")
+    if task == "carry" or anchors is not None:
         from Video2Sim.simulation.leg_quality import leg_quality
 
         legs = leg_quality(m, ref, original, np.arange(len(ref)) / 50.0, profile["events"])
@@ -224,6 +283,9 @@ def simulate(m, policy, servo_cfg, initial, command, slew, profile, reference, f
             audit["veto"].append("stance")
     if braced:
         audit["veto"].append("asset_support")
+    if not verify:
+        clean = bool(audit.pop("passed") and not audit["veto"])
+        return dict(audit, screen=clean, verified=False), original
     if not np.isfinite(error) or error >= 1e-7:
         audit["veto"].append("physical_replay")
     audit.update(error=float(error), passed=bool(audit["passed"] and not audit["veto"]))

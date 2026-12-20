@@ -21,6 +21,7 @@ OBJECTS = {
     "chair": ["task_chair_base", "desk"],
     "jug": ["task_water_jug"],
     "carry": [],
+    "pivot": ["task_chair_base", "desk"],
 }
 
 
@@ -28,11 +29,21 @@ def topology(m, task):
     pairs = np.full((m.ngeom, m.ngeom), -1, np.int32)
     parts = [m.body(i).name for i in m.geom_bodyid]
     roots = [m.body(m.body_rootid[i]).name for i in m.geom_bodyid]
+    planes = np.flatnonzero(m.geom_type == mj.mjtGeom.mjGEOM_PLANE)
+    for i in (0, 1):
+        pairs[np.ix_(np.array(parts) == NAMES[5 + i], planes)] = i
+    if task in ("chair", "pivot"):
+        for j in range(m.ngeom):
+            if m.geom(j).name == "task_back":
+                for i, b in enumerate(parts):
+                    if "_o6_" in b:
+                        pairs[i, j] = 2 + int(b.startswith("right"))
+        pairs[np.ix_(np.array(roots) == "task_chair_base", np.array(roots) == "desk")] = 4
+    if task in ("carry", "chair", "pivot"):
+        return np.maximum(pairs, pairs.T)
     for j in range(m.ngeom):
         g = m.geom(j).name
         for i, b in enumerate(parts):
-            if m.geom_type[j] == mj.mjtGeom.mjGEOM_PLANE and b in NAMES[5:7]:
-                pairs[i, j] = NAMES.index(b) - 5
             if task == "pedal":
                 if g == "pedal_geom" and b == NAMES[6]:
                     pairs[i, j] = 2
@@ -43,16 +54,18 @@ def topology(m, task):
                     pairs[i, j] = 2
                 if any(k in b for k in ("index", "middle", "ring", "pinky")):
                     pairs[i, j] = 3
-            elif task == "chair":
-                if g == "task_back" and "_o6_" in b:
-                    pairs[i, j] = 2 + int(b.startswith("right"))
-                if roots[j] == "desk" and roots[i] == "task_chair_base":
-                    pairs[i, j] = 4
     return np.maximum(pairs, pairs.T)
 
 
 def names(m, task):
     return [m.body(n).id for n in NAMES + OBJECTS[task]]
+
+
+def chair_heading(pose):
+    """World yaw for a rigid chair or a seat with an additional swivel joint."""
+    w, x, y, z = pose[61:65]
+    base = np.arctan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z))
+    return base if len(pose) == 65 else base + pose[65]
 
 
 def desk_error(data):
@@ -197,6 +210,35 @@ def measure(
         interaction = carry["passed"]
         retreat = False
         details["carry"] = carry
+    elif task == "pivot":
+        if failed:
+            raise ValueError("A chair pivot requires an unobstructed trial")
+        milestone = flags[:, 1].sum() >= 3
+        released = not flags[-15:, :2].any()
+        travel = ref[-1, 58:60] - ref[0, 58:60]
+        xy = q[-1, 58:60] - q[0, 58:60]
+        start = chair_heading(ref[0])
+        delta = chair_heading(ref[-1]) - start
+        turned = chair_heading(q[-1]) - start
+        angle = np.arctan2(np.sin(delta), np.cos(delta))
+        actual = np.arctan2(np.sin(turned), np.cos(turned))
+        if np.linalg.norm(travel) < 0.1 or abs(angle) < np.deg2rad(15):
+            raise ValueError("A pivot needs both translation and rotation")
+        interaction = (
+            milestone
+            and released
+            and xy @ travel > 0.75 * (travel @ travel)
+            and np.linalg.norm(xy - travel) < 0.05
+            and actual * angle > 0.75 * angle**2
+            and abs(angle - actual) < np.deg2rad(15)
+            and tilt[-tail:, 11].min() > np.cos(np.deg2rad(5))
+        )
+        retreat = False
+        details["pivot"] = {
+            "released": bool(released),
+            "angle_deg": float(np.rad2deg(actual)),
+            "position_error": float(np.linalg.norm(xy - travel)),
+        }
     else:
         travel = ref[-1, 58:60] - ref[0, 58:60]
         xy = q[-1, 58:60] - q[0, 58:60]
@@ -211,11 +253,7 @@ def measure(
             and np.linalg.norm(xy - travel) < 0.20
         )
 
-        def heading(a):
-            w, i, j, k = a[61:65]
-            return np.arctan2(2 * (w * k + i * j), 1 - 2 * (j * j + k * k)) + a[65]
-
-        delta = heading(q[-1]) - heading(ref[-1])
+        delta = chair_heading(q[-1]) - chair_heading(ref[-1])
         interaction = interaction and np.cos(delta) > np.cos(np.deg2rad(15))
         if desk_angle is None:
             raise ValueError("Chair replay requires a measured desk angle")
