@@ -180,9 +180,6 @@ function inspectPoint(e){
 }
 plot.onpointermove=plot.onpointerdown=inspectPoint;
 choose('scenes',plotLayouts);plotLayouts(0);
-choose('time',(_,t)=>{
- document.querySelectorAll('.compare img').forEach(el=>el.src='media/'+el.dataset.base+'-'+t.split(' ')[0]+'.webp');
-});
 const transfers=[
  ['bag','Guided replay',document.querySelector('#motionNote').textContent],
  ['drop','Kinematic reference','Compare the step and the reach as the lid opens. The object follows a prescribed trajectory in this reference.'],

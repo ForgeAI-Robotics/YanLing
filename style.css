@@ -181,14 +181,11 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--tint);padding:1
 #read{font-size:13px}
 }
 @media(max-width:370px){nav{gap:8px;font-size:12px}.brand{font-size:18px}}
-.compare{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1vw}
-.compare img{width:100%;border-radius:9px;display:block}
-.compare figcaption{text-align:center}
 .poseToggle{display:block;cursor:pointer;margin-bottom:15px;font-size:14px}
 .poseToggle input{accent-color:var(--purple)}
 .widepair.active video{aspect-ratio:1494/720}
 #transfer{border-top:1px solid var(--border)}
-@media(max-width:600px){.compare figcaption{font-size:11px}.widepair .auto{border-radius:5px}}
+@media(max-width:600px){.widepair .auto{border-radius:5px}}
 
 .poseToggle[hidden]{display:none}
 .widepair.animated video{aspect-ratio:1448/720}

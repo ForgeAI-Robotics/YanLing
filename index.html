@@ -15,8 +15,8 @@
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="yanling.svg" type="image/svg+xml">
   <link rel="preload" as="font" href="media/Manrope.ttf" crossorigin>
-  <link rel="stylesheet" href="style.css?v=24">
-  <script src="measurements.js" defer></script><script src="site.js?v=24" defer></script>
+  <link rel="stylesheet" href="style.css?v=25">
+  <script src="measurements.js" defer></script><script src="site.js?v=25" defer></script>
 </head>
 <body id="top">
   <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -64,12 +64,12 @@
     </section>
 <section class="wrap drink"><div><p class="eyebrow">On hardware · Refrigerator</p><h2>Reach past the shelf</h2><p>Watch the hand clear the shelf rim as it draws a can out of the refrigerator. The edited recording combines external and robot views. The simulation gallery below shows a separate door-opening motion.</p></div><video class="auto" controls muted playsinline loop preload="none" poster="media/fridgeReal.webp" src="media/fridgeReal.mp4" aria-label="Edited hardware views of retrieving a drink"></video></section>    <section class="method" id="method">
       <div class="wrap section">
-        <p class="eyebrow">Method</p><h2>From a demonstration to a policy</h2>
+        <p class="eyebrow">Method</p><h2>From an instruction to a policy</h2>
         <div class="steps">
           <div id="stages">
             <details open data-clip="human">
               <summary>Find a demonstration</summary>
-              <p>Start with a video or describe the task in one sentence. YanLing can retrieve a clip or generate a human interaction, then estimate when the person touches and releases the object.</p>
+              <p>Describe the skill in one sentence. YanLing can retrieve a video, synthesize a 4D interaction or use a video generation model. It then identifies when the person makes and breaks contact.</p>
               <a href="https://github.com/ForgeAI-Robotics/YanLing/blob/main/doc/text-to-video/README.md">Text2Video <svg><use href="#arrow"/></svg></a>
             </details>
             <details data-clip="contact">
@@ -92,7 +92,7 @@
         </div>
       </div>
     </section>
-<section class="section wrap study"><p class="eyebrow">Text2Video · Partial observation</p><h2>What if the feet are out of frame?</h2><p>“Step on the pedal and drop the paper.” YanLing can retrieve footage, synthesize a 4D interaction or request a generated video. Here the instruction and visible joints guide a reconstruction of the missing lower body.</p><div class="choices" data-group="time"><button aria-pressed="true">1.5 s</button><button aria-pressed="false">2.5 s</button><button aria-pressed="false">3.5 s</button></div><div class="compare"><figure><img loading="lazy" src="media/observed-1.5.webp" data-base="observed" alt="Visible joints"><figcaption>Visible joints</figcaption></figure><figure><img loading="lazy" src="media/initial-1.5.webp" data-base="initial" alt="Initial fit"><figcaption>Initial fit</figcaption></figure><figure><img loading="lazy" src="media/revised-1.5.webp" data-base="revised" alt="Support constraint"><figcaption>Support constraint</figcaption></figure></div><p>Fixing the stance foot reduces forward lean but shifts the shoulder. The revised fit passes the geometry check and misses the stricter visible-joint threshold. The original foot placement remains unknown.</p></section><section class="wrap section study" id="transfer"><p class="eyebrow">01 / Motion transfer</p><h2>From humans to humanoids</h2><p>Follow the same instant in the source and on G1. A bag requires continuous grip, a pedal changes how the body is supported, and a button calls for a brief touch.</p>
+<section class="wrap section study" id="transfer"><p class="eyebrow">01 / Motion transfer</p><h2>From humans to humanoids</h2><p>Follow the same instant in the source and on G1. A bag requires continuous grip, a pedal changes how the body is supported, and a button calls for a brief touch.</p>
 <div class="choices" data-group="pairs">
 <button type="button" aria-pressed="true">Lift a bag</button>
 <button type="button" aria-pressed="false">Step on a pedal</button>
