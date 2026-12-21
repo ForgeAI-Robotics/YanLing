@@ -151,46 +151,28 @@ for(const block of document.querySelectorAll('.trace')){
  }
  v.addEventListener('timeupdate',draw);draw();
 }
-const plot=document.querySelector('#plot'),ctx=plot.getContext('2d');
-let points=[];
-function plotLayouts(i){
- const rows=measurements.points.filter(x=>x[0]===i);
- document.querySelector('#count').textContent=rows.filter(x=>x[5]).length+' / 100 passed';
- document.querySelector('#bands').innerHTML=['easy','medium','hard'].map(b=>{
-   const a=rows.filter(x=>x[1]===b),n=a.filter(x=>x[5]).length;
-   return '<div class="ends"><strong>'+b.toUpperCase()+'</strong>'+n+' / '+a.length+'</div><meter aria-label="'+b+'" max="'+a.length+'" value="'+n+'"></meter>';
- }).join('');
- const scale=215/Math.max(...rows.flatMap(x=>[Math.abs(x[2]),Math.abs(x[3])]));
- ctx.clearRect(0,0,900,520);ctx.strokeStyle='#ccc3e0';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(0,260);ctx.lineTo(900,260);ctx.moveTo(450,0);ctx.lineTo(450,520);ctx.stroke();
- ctx.fillStyle='#635b75';ctx.font='24px sans-serif';ctx.fillText('+X (cm)',790,247);ctx.fillText('+Y',460,23);
- points=rows.map(r=>{
-   const x=450+r[2]*scale,y=260-r[3]*scale;
-   ctx.beginPath();
-   if(r[5]){ctx.fillStyle='#6443b9';ctx.arc(x,y,8,0,7);ctx.fill()}
-   else{ctx.strokeStyle='#bd502c';ctx.lineWidth=4;ctx.moveTo(x-7,y-7);ctx.lineTo(x+7,y+7);ctx.moveTo(x+7,y-7);ctx.lineTo(x-7,y+7);ctx.stroke()}
-   return {x,y,r};
- });
- document.querySelector('#read').textContent='Select a point to inspect its pose.';
-}
-function inspectPoint(e){
- const rect=plot.getBoundingClientRect(),x=(e.clientX-rect.left)*900/rect.width,y=(e.clientY-rect.top)*520/rect.height;
- const dist=p=>Math.hypot(p.x-x,p.y-y);
- const r=points.reduce((a,b)=>dist(a)<dist(b)?a:b).r;
- document.querySelector('#read').textContent=r[1]+' · ('+r[2]+', '+r[3]+') cm · '+r[4]+'° · '+(r[5]?'passed':'failed');
-}
-plot.onpointermove=plot.onpointerdown=inspectPoint;
-choose('scenes',plotLayouts);plotLayouts(0);
+choose('variations',(i,label)=>{
+ const bag=i===0;
+ const rows=measurements.layouts.slice((i-1)*4,i*4);
+ const names=bag?['20 cm','25 cm','30 cm']:rows.map(([x,y,a])=>x+' / '+y+' / '+a+'°');
+ const labels=document.querySelector('#variantLabels');
+ labels.replaceChildren(...names.map(name=>{const span=document.createElement('span');span.textContent=name;return span}));
+ document.querySelector('#layoutIntro').textContent=bag?'A single bag lift becomes three motor demonstrations. As the handle moves lower, G1 must bend farther before it closes its fingers.':'Starting from one press of button 5, we shift and rotate the panel. Compare how the wrist changes direction while the feet stay planted.';
+ document.querySelector('#legend').textContent=bag?'Total height including handles · independent motor replays':'Forward / left (cm) / yaw · guided layout replays';
+ document.querySelector('#variants').classList.toggle('panels',!bag);
+ switchFilm('#variants',bag?'sizes':'press'+(i-1),label);
+});
 const transfers=[
- ['bag','Guided replay',document.querySelector('#motionNote').textContent],
+ ['mini','Guided replay',document.querySelector('#motionNote').textContent],
  ['drop','Kinematic reference','Compare the step and the reach as the lid opens. The object follows a prescribed trajectory in this reference.'],
  ['panel','Guided replay','The target is the fifth floor. The simulated spring returns the button after the fingertip withdraws.'],
- ['parcel','Motor replay','The HOI animation and the G1 replay share a source motion. G1 lifts the box from a raised stand and sets it down again. The display omits 25 settling frames.']
+ ['turn','Kinematic fit','Both views use the same reference bin trajectory. Across 269 frames, the 29-joint G1 fit averages 2.5 cm error over 17 body and palm targets and 0.7 cm at the palms. This comparison measures pose alignment only.']
 ];
 const poseLayer=document.querySelector('#poseLayer');
 let pairIndex=0;
 function showPair(resume){
  const [key,kind,note]=transfers[pairIndex];
- const animated=key==='parcel';
+ const animated=key==='turn';
  const on=poseLayer.checked&&!animated;
  poseLayer.closest('label').hidden=animated;
  const viewer=document.querySelector('.widepair');
@@ -199,7 +181,7 @@ function showPair(resume){
  const label=document.querySelector('[data-group=pairs] [aria-pressed=true]').textContent;
  const origin=animated?'HOI animation':on?'Human video · Body joints':'Human video';
  document.querySelector('#originLabel').textContent=origin;
- document.querySelector('#targetLabel').textContent='G1 + O6 · '+kind;
+ document.querySelector('#targetLabel').textContent=(animated?'G1 · ':'G1 + O6 · ')+kind;
  document.querySelector('#motionNote').textContent=note;
  switchFilm('.widepair video',(on?'track-':'demo-')+key,label+' · '+origin+' and G1',resume);
 }
