@@ -188,7 +188,7 @@ output{font-weight:750;color:var(--purple);font-variant-numeric:tabular-nums}
 #transfer .viewerBar .choices,.viewerBar label{margin:0}
 #transfer .widepair,#transfer .ends,#motionNote{max-width:none}
 #transfer .widepair video{aspect-ratio:1134/720;max-height:64vh;background:var(--tint)}
-#transfer .widepair.animated video{aspect-ratio:1288/640}
+#transfer .widepair.animated video{aspect-ratio:1920/720}
 #transfer .widepair.active video{aspect-ratio:1494/720}
 #variants{aspect-ratio:1512/800;border-radius:0 0 14px 14px}
 #variants.panels{aspect-ratio:1440/404}

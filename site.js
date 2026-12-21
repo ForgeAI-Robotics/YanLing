@@ -166,22 +166,22 @@ const transfers=[
  ['mini','Guided replay',document.querySelector('#motionNote').textContent],
  ['drop','Kinematic reference','Compare the step and the reach as the lid opens. The object follows a prescribed trajectory in this reference.'],
  ['panel','Guided replay','The target is the fifth floor. The simulated spring returns the button after the fingertip withdraws.'],
- ['turn','Kinematic fit','Both views use the same reference bin trajectory. Across 269 frames, the 29-joint G1 fit averages 2.5 cm error over 17 body and palm targets and 0.7 cm at the palms. This comparison measures pose alignment only.']
+ ['camera','Guided replay','At half speed, compare the source animation, G1 and the O6 hand from left to right. The left hand lifts the camera 5.6 cm and sets it back on the table before letting go.']
 ];
 const poseLayer=document.querySelector('#poseLayer');
 let pairIndex=0;
 function showPair(resume){
  const [key,kind,note]=transfers[pairIndex];
- const animated=key==='turn';
+ const animated=key==='camera';
  const on=poseLayer.checked&&!animated;
  poseLayer.closest('label').hidden=animated;
  const viewer=document.querySelector('.widepair');
  viewer.classList.toggle('active',on);
  viewer.classList.toggle('animated',animated);
  const label=document.querySelector('[data-group=pairs] [aria-pressed=true]').textContent;
- const origin=animated?'HOI animation':on?'Human video · Body joints':'Human video';
+ const origin=animated?'HOI · 0.5×':on?'Human video · Body joints':'Human video';
  document.querySelector('#originLabel').textContent=origin;
- document.querySelector('#targetLabel').textContent=(animated?'G1 · ':'G1 + O6 · ')+kind;
+ document.querySelector('#targetLabel').textContent='G1 + O6 · '+kind;
  document.querySelector('#motionNote').textContent=note;
  switchFilm('.widepair video',(on?'track-':'demo-')+key,label+' · '+origin+' and G1',resume);
 }
