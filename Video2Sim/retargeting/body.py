@@ -17,6 +17,7 @@ from .human_prior import human_skeleton, refine
 
 def retarget(motion, resources, robot_xml, settings, output, cache, *, replay=None):
     import mujoco
+    import torch
     from wholebody_umr import humanoid_retarget_config as configuration
     from wholebody_umr import humanoid_retarget_pipeline as surface
     from wholebody_umr import retarget_smpl_to_humanoid_surface_vector as solver
@@ -101,11 +102,20 @@ def retarget(motion, resources, robot_xml, settings, output, cache, *, replay=No
         source_ground_align="global_foot_joint", smplx_batch_size=32, smplx_batch_size_max=32
     )
     config_path = output / "surface_config.json"
+    frozen = resources.get("frozen_correspondence")
+    if frozen:
+        cfg["robot"]["name"] = frozen["robot_name"]
+        cfg["correspondence"]["slots"] = str(frozen["path"])
     write_json(config_path, cfg)
     cfg = configuration.load_config(config_path)
-    dataset = surface.build_correspondence_dataset(cfg)
     slots = surface.slots_out(cfg)
-    if not slots.exists() or not surface.correspondence_slots_compatible(slots, cfg):
+    if frozen and not surface.correspondence_slots_compatible(slots, cfg):
+        raise ValueError("Incompatible frozen surface template. Training is disabled.")
+    if not frozen:
+        dataset = surface.build_correspondence_dataset(cfg)
+    if not frozen and (
+        not slots.exists() or not surface.correspondence_slots_compatible(slots, cfg)
+    ):
         opts = dict(cfg["correspondence"]["train"])
         opts.update(
             data=dataset,
@@ -113,11 +123,13 @@ def retarget(motion, resources, robot_xml, settings, output, cache, *, replay=No
             template_name=surface.smpl_template_config(cfg)["name"],
             num_points=cfg["correspondence"]["dataset"]["num_points"],
         )
-        network.run(network.parse_args(configuration.list_of_args(opts)))
+        with torch.autocast("cuda", enabled=False):
+            network.run(network.parse_args(configuration.list_of_args(opts)))
     raw = output / "surface_output.npz"
-    solver.run(
-        solver.parse_args(["--config", str(config_path), "--slots", str(slots), "--out", str(raw)])
-    )
+    with torch.autocast("cuda", enabled=False):
+        solver.run(
+            solver.parse_args(["--config", str(config_path), "--slots", str(slots), "--out", str(raw)])
+        )
     with np.load(raw, allow_pickle=True) as data:
         result = {k: data[k] for k in data.files if data[k].dtype != object}
     q = np.asarray(result["qpos"])
@@ -134,6 +146,9 @@ def retarget(motion, resources, robot_xml, settings, output, cache, *, replay=No
             "backend": provenance,
             "human_prior": prior,
             "cache_key": key,
+            "frozen_slots_sha256": hashlib.sha256(slots.read_bytes()).hexdigest()
+            if frozen
+            else None,
             "robot": str(robot_xml),
             "body_method": "UMR surface correspondence + constrained solve + temporal filter",
         },

@@ -65,6 +65,10 @@ def revise_scene(
     previous = json.loads((Path(previous_scene) / "contact_process.json").read_text())
     report = diagnostic.get("assessment", {})
     focus = []
+    legs = report.get("physical_screen", {}).get("leg_quality", {})
+    for intervals in legs.get("unplanned_lift", {}).values():
+        for period in intervals:
+            focus.extend([period["start_s"], period["end_s"]])
     for entry in report.get("worst_collisions", []):
         focus.append(entry["time_s"])
     for e in previous.get("events", []):
@@ -86,6 +90,7 @@ def revise_scene(
     feedback = {
         "failure_codes": diagnostic["failure_codes"],
         "previous_process": previous,
+        "executed_leg_quality": legs,
         "worst_collisions": report.get("worst_collisions", []),
         "contact_residuals_m": report.get("contacts", {}).get("contact_residual_m_by_frame", []),
         "unknown_extremities": report.get("contacts", {}).get("unknown_extremities", []),

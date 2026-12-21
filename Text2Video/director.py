@@ -52,6 +52,8 @@ def query(instructions, payload, config, output, *, images=()):
     model = os.getenv(config.get('override_env','')) or config.get('model')
     command=['codex','exec','--ignore-user-config','--ephemeral','--sandbox','read-only',
              '--skip-git-repo-check','--json']
+    if config.get('use_user_provider') is True:
+        command.remove('--ignore-user-config')
     if model:
         command += ['--model', model]
     for image in images:

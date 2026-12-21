@@ -1,6 +1,7 @@
 """Read CHORD's ViPE and Dyn-HaMR evidence on the source-video timeline."""
 
 import json
+import re
 from pathlib import Path
 
 import numpy as np
@@ -33,10 +34,29 @@ def native_files(run, video):
         "vipe_pose": run / "pose" / f"{video.stem}.npz",
         "vipe_intrinsics": run / "intrinsics" / f"{video.stem}.npz",
     }
+    # The pinned HaMeR writes bbox gap provenance only to its first pass log.
+    if (run / "dynhamr.log").is_file():
+        files["detector_log"] = run / "dynhamr.log"
     for path in files.values():
         if not path.is_file():
             raise FileNotFoundError(f"Missing CHORD artifact {path}")
     return files
+
+
+def inferred_boxes(log, frame_count):
+    """Exclude patience and interpolated crops even if Dyn-HaMR sets vis_mask."""
+    mask = np.zeros((frame_count, 2), dtype=bool)
+    if log is None:
+        return mask
+    text = log.read_text(errors="replace")
+    pattern = (
+        r"(Left|Right): (?:Interpolating frames|Applying static patience for frames) (\d+)-(\d+)"
+    )
+    for side, start, end in re.findall(pattern, text):
+        if not 0 <= int(start) <= int(end) < frame_count:
+            raise ValueError("Hand detection gap outside the input clock")
+        mask[int(start) : int(end) + 1, int(side == "Right")] = True
+    return mask
 
 
 def _wrists(mano_right, shape):
@@ -106,6 +126,7 @@ def observe(files, keypoints, mano_right, output):
     # MANO rotates around the wrist. Dyn-HaMR uses right MANO for both sides
     # and reflects the left model in world x before applying world-to-camera.
     wrist = _wrists(mano_right, data["betas"])[:, None] + data["trans"]
+    inferred = inferred_boxes(files.get("detector_log"), frame_count)
     best = [None, None]
     candidates = [None, None]
     for track_id, track in info["tracks"].items():
@@ -120,6 +141,7 @@ def observe(files, keypoints, mano_right, output):
         if side_values[0] not in (0, 1) or np.any(side_values != side_values[0]):
             raise ValueError("Dyn-HaMR track changed handedness")
         side = int(side_values[0])
+        seen = seen & ~inferred[first:last, side]
         mirror = np.array([1 if side else -1, 1, 1])
         point = (
             np.einsum("tij,tj->ti", data["cam_R"][index], wrist[index] * mirror)
@@ -159,6 +181,7 @@ def observe(files, keypoints, mano_right, output):
         entry[0] if entry is not None and np.isfinite(entry[0]) else None for entry in best
     ]
     _publish(files, mano_right, output, pose, shape, valid, image_wrist, tracks, wrist_error)
+    np.save(output / "inferred_boxes.npy", inferred)
     return pose, valid, shape
 
 

@@ -1088,6 +1088,7 @@ def _run(
             "held_contact_fraction": report["held_contact_fraction"],
             "fidelity_warnings": fidelity["failure_codes"],
             "acceptance_checks": report["acceptance_checks"],
+            "leg_quality": report.get("leg_quality", {}),
             "loaded_contact_count": sum(
                 check["passed"] for check in report["contact_point_checks"]
             ),

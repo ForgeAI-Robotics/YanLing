@@ -51,6 +51,19 @@
     }
   },
   "video_providers": {
+    "wan": {
+      "provider": "dashscope-wan",
+      "base_url": "https://dashscope.aliyuncs.com/api/v1",
+      "credential_env": "DASHSCOPE_API_KEY",
+      "model": "wan2.6-t2v",
+      "override_env": "YANLING_WAN_MODEL",
+      "parameters": {
+        "size": "1280*720",
+        "duration": 10,
+        "prompt_extend": true,
+        "shot_type": "single"
+      }
+    },
     "openrouter": {
       "provider": "openrouter-video",
       "base_url": "https://openrouter.ai/api/v1",

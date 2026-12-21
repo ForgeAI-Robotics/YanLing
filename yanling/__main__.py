@@ -5,6 +5,11 @@ from .pipeline import execute
 
 
 def main():
+    if sys.argv[1:2] == ["retarget"]:
+        from .retarget import main as retarget
+
+        return retarget(sys.argv[2:])
+
     if sys.argv[1:2] == ["video2policy"]:
         from .video2policy import main as video2policy
 

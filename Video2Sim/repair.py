@@ -53,6 +53,14 @@ def diagnose(report, limits):
             ("hand_max_acceleration_rad_s2", 60.0),
         )
     )
+    # Rank all observed hand phases equally. A long easy hold must not hide
+    # a missing second hand. Physical acceptance remains a separate gate.
+    hands = contacts.get("post_support_surface_audit", [])
+    if hands:
+        score += sum(
+            1 - h["within_3mm_fraction"] + min(h["max_gap_m"] / 0.03, 3.0)
+            for h in hands
+        ) / len(hands)
     if not math.isfinite(score):
         score = 1e12
     report["strict_kinematic_quality_passed"] = not issues
@@ -223,7 +231,13 @@ def solve_loop(initial_scene, output, evaluate, revise, settings, limits, *, scr
             }
             def rank(item):
                 physical = item["diagnosis"]["assessment"].get("physical_screen", {})
-                return (physical.get("free_base_balance", False),
+                legs = physical.get("leg_quality", {})
+                return (item["diagnosis"]["candidate_passed"],
+                        physical.get("free_base_balance", False),
+                        physical.get("terminal_stance", True),
+                        physical.get("stance_preserved", True),
+                        -legs.get("longest_unplanned_lift_s", 0.0),
+                        -(legs.get("executed_highpass_rms_deg") or 0.0),
                         physical.get("loaded_contact_count", 0),
                         physical.get("goal_passed", False), physical.get("holding_continuity_passed", physical.get("holding_passed", False)),
                         physical.get("measured_release_passed", physical.get("release_alignment_passed", False)),
@@ -235,7 +249,8 @@ def solve_loop(initial_scene, output, evaluate, revise, settings, limits, *, scr
                 stale = 0
             else:
                 stale += 1
-            if candidate_passed:
+            # For motor replay, compare the bounded alternatives before choosing a pass.
+            if candidate_passed and not report.get("physical_screen", {}).get("leg_quality"):
                 best = candidate
                 reason = "quality_passed"
                 break
@@ -248,12 +263,21 @@ def solve_loop(initial_scene, output, evaluate, revise, settings, limits, *, scr
         except Exception as error:  # noqa: BLE001 - retain diagnostics and the best valid candidate
             entry.update(status="error", error=f"{type(error).__name__}: {error}")
             write_json(folder / "error.json", entry)
+            if (
+                len(history) >= 2
+                and history[-2].get("error") == entry["error"]
+                and isinstance(error, (ValueError, KeyError, TypeError, FileNotFoundError))
+            ):
+                reason = "repeated_input_or_solver_error"
+                break
             if isinstance(error, TimeoutError) and time.monotonic() >= deadline:
                 reason = "time_budget_exhausted"
                 break
         finally:
             write_json(output / "history.json", history)
     accepted = bool(best and best["diagnosis"]["candidate_passed"])
+    if accepted:
+        reason = "quality_passed"
     result = {
         "schema": "yanling.repair.v1",
         "status": "accepted" if accepted else "failed",

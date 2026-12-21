@@ -1,0 +1,67 @@
+{
+  "source": "carry_bucket.mp4",
+  "source_sha256": "45b9aefb3e47e8320a7bb1f5a61915947f28c16266add38c8f62778875d05a86",
+  "frames": 266,
+  "anchors": null,
+  "files": {
+    "observations": "455ad939d7993c3fdf44b0040daa67b1eff0f8947daefcc57eed104b5268e4b2",
+    "proposal": "d069b31156081e370f83cd14c5a92cb36a93a70d6648521b37076ce5f7d3bbf9",
+    "proposal_scene": "e782a2bf1cbfe392820b0c404175f345718072a2932b355f2530dc09634e6dd4",
+    "scene": "e782a2bf1cbfe392820b0c404175f345718072a2932b355f2530dc09634e6dd4"
+  },
+  "prompt": "Lift and turn a water jug",
+  "iterations": 10,
+  "rate": 30,
+  "approach": 4.04,
+  "object_smoothing": 1.45,
+  "grips": [
+    [
+      "right",
+      "task_water_jug",
+      [
+        "task_jug_neck",
+        "task_jug_neck_collar",
+        "task_jug_cap_lip"
+      ],
+      122,
+      266
+    ],
+    [
+      "left",
+      "task_water_jug",
+      [
+        "task_jug_shell",
+        "task_jug_base_rim",
+        "task_jug_body_rib"
+      ],
+      228,
+      266
+    ]
+  ],
+  "events": [
+    [
+      "right_hand",
+      "task_water_jug",
+      "grasp",
+      122,
+      266
+    ],
+    [
+      "left_hand",
+      "task_water_jug",
+      "touch",
+      228,
+      266
+    ]
+  ],
+  "camera": {
+    "distance": 2.65,
+    "elevation": -10,
+    "azimuth": 270,
+    "lookat": [
+      -0.17,
+      0.1,
+      0.7
+    ]
+  }
+}

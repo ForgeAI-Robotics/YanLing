@@ -13,7 +13,19 @@ def toward_surface(data, first, second, segment, distance):
     return segment[:3], direction
 
 
-def repair_arm(model, q, side, target, grip_geoms, active, hz, *, adapt_digits=False, blend=None):
+def repair_arm(
+    model,
+    q,
+    side,
+    target,
+    grip_geoms,
+    active,
+    hz,
+    *,
+    adapt_digits=False,
+    blend=None,
+    raw_witness_order=False,
+):
     import mujoco as mj
 
     if blend is not None:
@@ -111,9 +123,14 @@ def repair_arm(model, q, side, target, grip_geoms, active, hz, *, adapt_digits=F
                 gaps.append(dist)
                 if dist > 0:
                     mj.mj_geomDistance(model, d, a, b, 0.25, segment)
-                    point, direction = toward_surface(d, a, b, segment, dist)
-                    mj.mj_jac(model, d, jac, None, point, model.geom_bodyid[a])
-                    rows.append(direction @ (jac[:, cols] @ mapping))
+                    if raw_witness_order:
+                        # Reproduce the pre-projection seed of the December recordings only.
+                        mj.mj_jac(model, d, jac, None, segment[:3], model.geom_bodyid[a])
+                        rows.append((segment[3:] - segment[:3]) @ (jac[:, cols] @ mapping) / dist)
+                    else:
+                        point, direction = toward_surface(d, a, b, segment, dist)
+                        mj.mj_jac(model, d, jac, None, point, model.geom_bodyid[a])
+                        rows.append(direction @ (jac[:, cols] @ mapping))
                     rhs.append(dist + 0.0002)
             if solve and rows:
                 mj.mj_jacBody(model, d, jac, jr, palm)

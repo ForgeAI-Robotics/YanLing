@@ -19,6 +19,33 @@ The interaction adapter consumes the structured human body, fingers, objects
 and scene from Text2Video. `--work` resumes a stage inside its run.
 `--scene-spec /absolute/scene.json` supplies an explicit scene proposal.
 
+## Video motion smoothing
+
+For search and generated videos, stage `02_human` saves `human_motion_raw.npz`
+before resampling and `human_motion.npz` for downstream use. The native
+animation route keeps its supplied motion. Configure `perception.smoothing`
+in `config/video2sim.json`. The defaults use a centered 40 ms Gaussian
+standard deviation for translation and sign-aligned body quaternions,
+with step limits of 3 m/s and 12 rad/s. These are reconstruction settings,
+not hardware limits. Set `enabled` to `false` to bypass the temporal filter.
+
+Each hand uses its own observation mask. When the original HaMeR log is
+available, interpolated and repeated boxes are excluded from global detections.
+An independent local RGB detection can still supply the pose. A legacy cache
+without this log uses its supplied visibility mask. Resampling keeps each
+hand sample paired with its mask.
+
+| hand_observed | hand_held | Interpretation |
+|---|---|---|
+| true | false | Update local finger rotations with a 25 ms time constant and a 15 rad/s limit. |
+| false | true | Keep the last filtered fingers and hand shape. The wrist follows the body. |
+| false | false | No detection yet. Neutral finger rotations are placeholders. |
+
+The O6 fitting stage smooths each observed segment separately and copies the
+last fitted controls across gaps. No held frame counts as contact evidence.
+An occluded release cannot be recovered by holding the last hand pose.
+Later contact optimization may change the fitted robot motion.
+
 ## Batch RGB retargeting
 
 Create a JSON list with a unique ID, an existing video and a task prompt
@@ -64,6 +91,14 @@ kinematic reference. Inspect the comparison video, geometry metrics and
 contact windows. A `kinematic_review` manifest contains prescribed scene
 poses and can retain failed physical diagnostics. Only a separately
 validated `reference_ready` manifest enters the dataset builder.
+
+## Reconstructing the three recorded interactions
+
+Use the [recording protocol](recordings.md) to start before contact calibration
+and support fitting. The standard fresh-video path keeps the detected hand
+surfaces active during trajectory projection. An opening frame ends surface
+attraction. The retrospective recording protocol preserves its original fit
+parameters for numerical comparison.
 
 ## Processing
 
@@ -352,8 +387,6 @@ reference frame zero at rest, runs physics at 500 Hz and tracks goals at
 50 Hz. It includes no task objects and cannot certify contact or stability
 under load. Keep the later hand, collision, contact and task checks active.
 The SONIC path uses coordination cost to rank comparable motor trials.
-Run the regression with the simulation environment activated using
-`python -m unittest discover -s tests -p test_human_prior.py -v`.
 
 ### Contact calibration in the standard workflow
 

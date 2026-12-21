@@ -87,6 +87,32 @@ def targets(model, q, t, events):
     flat = bearing & (height.max(axis=2) < 0.023)
     toe = (height.min(axis=2) < 0.023) & (height.max(axis=2) > 0.065)
     ground = flat[:, :, None] | (toe[:, :, None] & (height < 0.028)) | (abs(height) < 0.003)
+    # Monocular mapping can leave both soles slightly above the plane.
+    # Only infer support inside a visually supported stance and cap vertical
+    # correction. Never convert an object press or a moving swing into stance.
+    for e in events:
+        if (
+            e.get("source") != "director_estimate_not_measured_contact"
+            or e["target_body"] != 0
+            or e.get("kind") != "support"
+            or e.get("effector") not in ("left_foot", "right_foot")
+        ):
+            continue
+        leg = int(e["effector"] == "right_foot")
+        ticks = np.arange(n)
+        active = (ticks >= e["start_frame"]) & (ticks < e["end_frame"])
+        for other in events:
+            if other["effector"] == e["effector"] and other["target_body"] != 0:
+                active[other["start_frame"] : other["end_frame"]] = False
+        xy = feet[:, leg, :, :2].mean(1)
+        speed = np.linalg.norm(np.gradient(xy, t, axis=0), axis=1)
+        planted = (
+            active
+            & (speed < 0.25)
+            & (height[:, leg].max(1) < 0.045)
+            & (height[:, leg].min(1) > -0.01)
+        )
+        ground[planted, leg] = True
     if any(e.get("kind") == "push" for e in events):
         # Extend double support by shortening low-clearance swing boundaries.
         for leg in range(2):
@@ -250,7 +276,7 @@ def linearize(model, q, t, events, goals, cols):
     )
 
 
-def step(model, q, ref, t, events, goals, idx, cols, limits):
+def step(model, q, ref, t, events, goals, idx, cols, limits, recovery=None):
     import clarabel
 
     n = len(q)
@@ -303,12 +329,34 @@ def step(model, q, ref, t, events, goals, idx, cols, limits):
     result = clarabel.DefaultSolver(
         sp.triu(cost, format="csc"), grad, B, y, [clarabel.NonnegativeConeT(len(y))], settings
     ).solve()
+    if str(result.status) == "PrimalInfeasible" and recovery is not None:
+        # A large second difference can exceed one local update. Compute a
+        # feasible direction with a wider trust region, then cap the actual
+        # update and relinearize. Physical limits remain unchanged.
+        for factor in (2, 4):
+            high[: len(x)] = np.minimum(lim[:, 1] - x, step_cap * factor)
+            low[: len(x)] = np.maximum(lim[:, 0] - x, -step_cap * factor)
+            result = clarabel.DefaultSolver(
+                sp.triu(cost, format="csc"),
+                grad,
+                B,
+                np.r_[rhs, high, -low],
+                [clarabel.NonnegativeConeT(len(y))],
+                settings,
+            ).solve()
+            if str(result.status) in ("Solved", "AlmostSolved"):
+                direction = np.asarray(result.x[: len(x)])
+                fraction = 1 / max(1.0, float(np.max(np.abs(direction) / step_cap)))
+                recovery.append({"trust_radius_factor": factor, "applied_fraction": fraction})
+                return (direction * fraction).reshape(n, width)
+            if str(result.status) != "PrimalInfeasible":
+                break
     if str(result.status) not in ("Solved", "AlmostSolved"):
         raise ValueError(str(result.status))
     return np.asarray(result.x[: len(x)]).reshape(n, width)
 
 
-def stabilize(model, source, t, events, *, iterations=10):
+def stabilize(model, source, t, events, *, iterations=10, recovery=None):
     """Yield candidate poses without mutating the caller's source or scene."""
     if len(t) < 4 or not np.allclose(np.diff(t), t[1] - t[0], rtol=1e-5, atol=1e-8) or t[1] <= t[0]:
         raise ValueError("Support fitting needs at least four uniform timestamps")
@@ -331,7 +379,13 @@ def stabilize(model, source, t, events, *, iterations=10):
     q = seat_mechanism(model, source, events)
     goals = targets(model, q, t, events)
     for i in range(iterations):
-        change = step(model, q, source, t, events, goals, idx, cols, limits)
+        try:
+            change = step(model, q, source, t, events, goals, idx, cols, limits, recovery)
+        except ValueError as exc:
+            if recovery is None or str(exc) != "PrimalInfeasible":
+                raise
+            recovery.append({"iteration": i + 1, "status": "unresolved_primal_infeasibility"})
+            return
         q[:, idx] += change * (
             1 if i < 3 or any(e.get("kind") == "press" for e in events) else 0.65
         )
@@ -352,7 +406,11 @@ def fit_supported(model, source, times, events, *, iterations=10):
     d = mj.MjData(model)
     chosen = source
     first_pass = None
-    for i, candidate in enumerate(stabilize(model, source, times, events, iterations=iterations)):
+    report["recovery"] = []
+    sequence = stabilize(
+        model, source, times, events, iterations=iterations, recovery=report["recovery"]
+    )
+    for i, candidate in enumerate(sequence):
         evidence = audit(model, candidate, times, events)
         trial = {"iteration": i + 1, "support": evidence}
         report["attempts"].append(trial)
@@ -386,8 +444,12 @@ def fit_supported(model, source, times, events, *, iterations=10):
                 peak_pelvis_change_m=delta,
                 motion=motion,
             )
+            root_acc = np.abs(np.diff(candidate[:, :3], n=2, axis=0)) / (times[1] - times[0]) ** 2
+            root_feasible = bool(np.all(root_acc * [4, 4, 7] <= 17.001))
+            trial["root_acceleration_passed"] = root_feasible
             if (
-                error <= 5
+                root_feasible
+                and error <= 5
                 and delta <= 0.15
                 and hand_error <= 0.003
                 and depth < 0.010

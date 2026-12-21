@@ -318,6 +318,11 @@ def refine(
         if len(pads):
             foremost = model.geom_pos[pads, 0]
             sole[foot] = pads[foremost >= foremost.max() - 0.025]
+    from .registration import align_mobile, surface_audit
+
+    registration = {}
+    if calibrate_contacts and bound_reference and fitted_grasp is None:
+        qpos, registration = align_mobile(model, qpos, events)
     q = qpos.copy()
     robot_joints = [j for j in range(model.njnt) if model.jnt_qposadr[j] < robot_nq]
     scalar = [
@@ -532,11 +537,15 @@ def refine(
         protected = fitted_grasp["event"]["effector"] if fitted_grasp else None
         q, calibration = calibrate(model, q, times, events, protected=protected)
     if bound_reference:
+        from .calibration import contact_tracks
         from .reference_fit import refine_reference
 
         # Never alter the separately fitted O6 closure or its source opening.
         if fitted_grasp is None and len(times) > 2:
-            q = refine_reference(model, q, 1.0 / np.median(np.diff(times)))
+            q = refine_reference(
+                model, q, 1.0 / np.median(np.diff(times)),
+                grips=contact_tracks(calibration, len(q)),
+            )
     q, clearance = project_idle_arms(model, q, times, events)
     support_fit = None
     if bound_reference and len(times) >= 4 and model.body("pelvis").id > 0:
@@ -579,6 +588,8 @@ def refine(
         "contact_residual_m_by_frame": residuals,
         "idle_arm_clearance": clearance,
         "contact_calibration": calibration,
+        "mobile_registration": registration,
+        "post_support_surface_audit": surface_audit(model, q, calibration),
         "support_fit": support_fit,
         "method": "bounded contact refinement with transition ramps and whole-trajectory regularization; no dynamic balance guarantee",
     }

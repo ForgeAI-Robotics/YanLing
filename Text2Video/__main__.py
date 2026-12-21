@@ -68,7 +68,12 @@ def execute(
             providers = settings.get("video_providers", {"veo": settings["video"]})
             if provider not in providers:
                 raise ValueError(f"Unknown video provider: {provider}")
-            source, metadata = generate(prompt, providers[provider], output)
+            selected = providers[provider]
+            if provider == "wan" and selected["provider"] == "dashscope-wan":
+                from .settings import local_wan_settings
+
+                selected = local_wan_settings(selected)
+            source, metadata = generate(prompt, selected, output)
             missing = "no_media"
         else:
             from .routes.interaction import generate

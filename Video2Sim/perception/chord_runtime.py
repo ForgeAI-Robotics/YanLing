@@ -14,8 +14,15 @@ def resolve_inputs(settings, root, video):
     """Resolve and fingerprint either an identical-video result or an installed runtime."""
     precomputed = settings.get("result_directory")
     if precomputed:
-        files = native_files(root / precomputed, video)
-        return files, None, {name: sha256(path) for name, path in files.items()}
+        directory = root / precomputed
+        original = directory / video.name
+        if not original.exists():
+            original = directory / "clip.mp4"
+        if sha256(original) != sha256(video):
+            raise ValueError("CHORD cache requires the identical source video")
+        files = native_files(directory, original)
+        if not settings.get("runtime"):
+            return files, None, {name: sha256(path) for name, path in files.items()}
     manifest = root / settings["runtime"]
     if not manifest.is_file():
         raise FileNotFoundError(f"Register the CHORD runtime using {manifest}")
@@ -35,7 +42,13 @@ def resolve_inputs(settings, root, video):
         "detector": checkout / "third-party/hamer/pretrained_models/detector.pt",
         "dynhamr_mano": checkout / "_DATA/data/mano/MANO_RIGHT.pkl",
     }
-    return None, runtime, {name: sha256(path) for name, path in assets.items()}
+    if precomputed:
+        assets.update(files)
+    return (
+        files if precomputed else None,
+        runtime,
+        {name: sha256(path) for name, path in assets.items()},
+    )
 
 
 def execute(runtime, video, output):

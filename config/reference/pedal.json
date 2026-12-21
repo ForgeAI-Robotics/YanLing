@@ -1,0 +1,127 @@
+{
+  "source": "throw_rubbish.mp4",
+  "source_sha256": "73203b6f8962409be2d2dc5fd7ba3b2bc6a3961f2c97184125ef0a8b66946f8a",
+  "frames": 191,
+  "anchors": null,
+  "files": {
+    "observations": "ea397ba39edfc777effa8d867aae4517e4aa8adc24bfeedfaba508bfcfae6d6a",
+    "proposal": "273f8d26f4530345d128120ce3754c298eef80a0ee1fc567377a55a1add7e46a",
+    "proposal_scene": "b046e3dcf77fbf53bd1410dde524554aa500ab48e0ac75b5f209e326ed2d15b4",
+    "scene": "5c4ce3c10ce83764626f926405366dfdb01c5e763d72fa0f81d65cddeed31ad7"
+  },
+  "prompt": "Drop paper in a pedal bin",
+  "iterations": 10,
+  "rate": 30,
+  "feet": {
+    "left": [
+      [
+        -0.087,
+        -0.147,
+        0.035,
+        134
+      ],
+      [
+        0,
+        20,
+        [
+          -0.27,
+          0.016,
+          0.035,
+          143
+        ],
+        0.059
+      ],
+      [
+        122,
+        143,
+        [
+          -0.09,
+          -0.142,
+          0.035,
+          127
+        ],
+        0.066
+      ]
+    ],
+    "right": [
+      [
+        0.075,
+        0.016,
+        0.035,
+        131
+      ],
+      [
+        21,
+        44,
+        [
+          -0.318,
+          0.371,
+          0.135,
+          136
+        ],
+        0.088
+      ],
+      [
+        102,
+        122,
+        [
+          0.072,
+          0.067,
+          0.035,
+          127
+        ],
+        0.092
+      ]
+    ]
+  },
+  "grips": [],
+  "height": 0.762,
+  "press": [
+    44,
+    53,
+    102,
+    125
+  ],
+  "angle": 0.183,
+  "ratio": 7.2,
+  "release": 74,
+  "rim_height_m": 0.536,
+  "settle": 85,
+  "clearance": 0.022,
+  "events": [
+    [
+      "right_hand",
+      "reference_paper",
+      "grasp",
+      0,
+      80,
+      {
+        "opening_frame": 74
+      }
+    ],
+    [
+      "right_foot",
+      "pedal",
+      "press",
+      45,
+      103,
+      {
+        "point_local_m": [
+          0,
+          -0.076,
+          0
+        ]
+      }
+    ]
+  ],
+  "camera": {
+    "distance": 2.72,
+    "elevation": -18,
+    "azimuth": 248,
+    "lookat": [
+      -0.23,
+      0.24,
+      0.68
+    ]
+  }
+}

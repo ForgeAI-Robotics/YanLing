@@ -88,6 +88,8 @@ def calibrate(model, q, times, events, *, protected=None):
         side, limb = effector.split("_")
         body = int(event["target_body"])
         start, end = max(0, event["start_frame"]), min(len(q), event["end_frame"])
+        if limb == "hand" and event.get("opening_frame") is not None:
+            end = min(end, int(event["opening_frame"]))
         if end - start < max(5, round(0.20 * hz)):
             continue
         record = {"effector": effector, "start_frame": int(start), "end_frame": int(end)}
@@ -126,13 +128,30 @@ def calibrate(model, q, times, events, *, protected=None):
                 blend=blend,
             )
             record.update(
-                status="adjusted" if diagnostics["selected"] else "unchanged", repair=diagnostics
+                status="adjusted" if diagnostics["selected"] else "unchanged",
+                repair=diagnostics,
+                grip_geoms=[int(g) for g in geoms],
             )
         else:
             continue
         result[start:end] = candidate
         log.append(record)
     return result, log
+
+
+def contact_tracks(calibration, count):
+    """Retain the same collision surfaces through smoothing, excluding approach and release."""
+    ticks = np.arange(count)
+    tracks = []
+    for entry in calibration:
+        if not entry.get("grip_geoms"):
+            continue
+        tracks.append({
+            "side": entry["effector"].split("_")[0],
+            "grip_geoms": entry["grip_geoms"],
+            "active": (ticks >= entry["start_frame"]) & (ticks < entry["end_frame"]),
+        })
+    return tracks
 
 
 def prepare_motion(model, q, times, protected=None):

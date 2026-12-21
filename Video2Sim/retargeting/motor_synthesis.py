@@ -7,6 +7,7 @@ from scipy.spatial.transform import Rotation, Slerp
 from ..contracts import write_json
 from ..simulation.contact_audit import ContactAudit
 from ..simulation.g1 import CONTROL_HZ, JOINT_NAMES, MotorReplay, rotation
+from ..simulation.leg_quality import oscillation_deg
 from ..simulation.o6 import PositionControl
 from .contacts import EFFECTORS
 from .human_motor import human_commands, quat
@@ -278,8 +279,12 @@ def synthesize(
                     "assistance": aid.report() if aid is not None else None,
                 }
             )
+            jitter = oscillation_deg(model, np.asarray(trace), ticks[:len(trace)])
+            attempts[-1]["leg_highpass_rms_deg"] = jitter
             score = (
                 fall is None,
+                all(c["passed"] for c in checks),
+                -(jitter or 0.0),
                 sum(c["passed"] for c in checks),
                 round(sum(c["loaded_contact_fraction"] for c in checks), 2),
                 -tracking_cost(coordination),
@@ -298,7 +303,7 @@ def synthesize(
                     best_assisted = assisted_score, np.array(trace), attempt
             if best is None or score > best[0]:
                 best = score, np.array(trace), attempt
-            if fall is None and all(c["passed"] for c in checks):
+            if fall is None and all(c["passed"] for c in checks) and attempt + 1 >= regular_attempts:
                 break
             if attempt == 0:
                 wrists = wrist_feedback(model, reference, times, ticks, events, trace)

@@ -69,6 +69,7 @@ The default provider is `openrouter`. Set the model and provider options in
 
 | Provider | Credential |
 |---|---|
+| `wan` | `DASHSCOPE_API_KEY` |
 | `openrouter` | `OPENROUTER_API_KEY` |
 | `veo` | `GEMINI_API_KEY` |
 | `runway` | `RUNWAYML_API_SECRET` |
@@ -82,6 +83,21 @@ source config/api.env
 set +a
 python -m Text2Video --route generate --video-provider openrouter \
   --prompt 'A person opens a pedal bin and drops a paper ball inside.'
+```
+
+For [Wan 2.6](https://help.aliyun.com/zh/model-studio/legacy-wan-text-to-video-api-reference),
+use a Beijing DashScope key. Export it or store it in a user-owned
+`~/.config/yanling/dashscope.env` (mode 600) as a plain `DASHSCOPE_API_KEY=value`
+line without quotes. The environment takes precedence. The file also accepts
+`YANLING_WAN_MODEL=wan2.6-t2v`. Only the Wan route reads the file.
+
+The following command submits a billable 10-second 720p single-shot request.
+Keep the task short enough for the 1,500-character limit including the camera
+instructions. The adapter records the task ID and status without the signed URL.
+
+```bash
+python -m Text2Video --route generate --video-provider wan \
+  --prompt 'A person pushes a chair under a desk with both hands.'
 ```
 
 Missing credentials produce a blocked manifest. A signed-in Codex CLI can

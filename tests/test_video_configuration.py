@@ -29,6 +29,26 @@ class VideoConfigurationTests(unittest.TestCase):
             self.assertIsNone(result["video"])
             self.assertIn("RUNWAYML_API_SECRET", result["error"])
 
+    def test_wan_keeps_credentials_and_signed_urls_out_of_artifacts(self):
+        config = registry()["video_providers"]["wan"]
+        url = "https://example.org/movie.mp4?signature=temporary"
+        request = Mock(side_effect=[
+            {"output": {"task_id": "job", "task_status": "PENDING"}},
+            {"output": {"task_status": "SUCCEEDED", "video_url": url}},
+        ])
+        fetch = Mock()
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(
+            os.environ, {config["credential_env"]: "offline-key"}, clear=True
+        ):
+            target, metadata = generate(
+                "A person walks.", config, Path(tmp), request=request, fetch=fetch, wait=lambda _: None,
+            )
+            fetch.assert_called_once_with(url, target)
+            self.assertEqual(metadata["operation"], "job")
+            artifacts = str(metadata) + "".join(p.read_text() for p in Path(tmp).iterdir())
+            self.assertNotIn("offline-key", artifacts)
+            self.assertNotIn("signature=temporary", artifacts)
+
     def test_provider_job_contracts(self):
         for name in ("openrouter", "runway", "luma"):
             config = registry()["video_providers"][name]

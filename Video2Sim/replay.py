@@ -73,7 +73,18 @@ def assess(model, qpos, times, hand_observed, contact_report):
     }
 
 
-def render(model, qpos, times, output, width=960, height=720, detail=False, mode="kinematic, not RL"):
+def render(
+    model,
+    qpos,
+    times,
+    output,
+    width=960,
+    height=720,
+    detail=False,
+    mode="kinematic, not RL",
+    *,
+    view=None,
+):
     import cv2
     import imageio.v2 as imageio
     import mujoco
@@ -98,6 +109,14 @@ def render(model, qpos, times, output, width=960, height=720, detail=False, mode
     options.geomgroup[2:] = 1
     # Imported assets use different group conventions; do not hide every default geom.
     options.geomgroup[0] = 1
+    if view:
+        camera.distance = view["distance"]
+        camera.elevation = view["elevation"]
+        camera.azimuth = view["azimuth"]
+        camera.lookat[:] = view["lookat"]
+        options.sitegroup[:] = 0
+    model.vis.global_.offwidth = max(model.vis.global_.offwidth, width)
+    model.vis.global_.offheight = max(model.vis.global_.offheight, height)
     renderer = mujoco.Renderer(model, height=height, width=width)
     output = Path(output)
     output.parent.mkdir(parents=True, exist_ok=True)

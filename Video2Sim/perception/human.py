@@ -29,6 +29,9 @@ def reconstruct(bundle, times, config, resources, output, chord_inputs=None):
             resources["mano"] / "MANO_RIGHT.pkl",
             output / "hands",
         )
+        from .hand_recovery import recover
+
+        recovered = recover(bundle.video, runtime, output / "hands", hand, valid, hand_betas)
         beta = pose["betas"]
         if beta.ndim == 2:
             if not np.allclose(beta, beta[0], atol=1e-4):
@@ -43,18 +46,26 @@ def reconstruct(bundle, times, config, resources, output, chord_inputs=None):
             "body_axis_angle": pose["body_pose"],
             "hand_axis_angle": hand,
             "hand_betas": hand_betas,
-            "hand_shape_provenance": "dynhamr_mano_shape",
+            "hand_shape_provenance": "dynhamr_or_local_hamer_shape"
+            if recovered
+            else "dynhamr_mano_shape",
             "hand_model": "chord_mano",
             "hand_observed": valid,
             "betas": beta,
             "gender": "neutral",
             "up_axis": "y",
-            "hand_provenance": BACKEND,
+            "hand_provenance": BACKEND + ("+local_hamer" if recovered else ""),
         }
     from .timeline import uniform_motion
 
     if bundle.route != "interaction":
+        from .stabilize import stabilize
+
+        np.savez_compressed(output / "human_motion_raw.npz", **result)
         result = uniform_motion(result)
+        settings = config["perception"].get("smoothing", {})
+        if settings.get("enabled", True):
+            result = stabilize(result, settings)
     validate_motion(result)
     output.mkdir(parents=True, exist_ok=True)
     np.savez_compressed(output / "human_motion.npz", **result)

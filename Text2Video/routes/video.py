@@ -30,6 +30,41 @@ def download(url, target, headers=None, max_bytes=512*1024*1024):
         temporary.unlink(missing_ok=True)
 
 
+def _wan(prompt, model, base, headers, parameters, output, config, request, fetch, wait):
+    if base != "https://dashscope.aliyuncs.com/api/v1":
+        raise ValueError("Expected the Beijing DashScope endpoint")
+    if len(prompt) > 1500:
+        raise ValueError("Shorten the task to fit the Wan prompt limit")
+    payload = {"model": model, "input": {"prompt": prompt}, "parameters": parameters}
+    result = request(
+        base + "/services/aigc/video-generation/video-synthesis",
+        {**headers, "X-DashScope-Async": "enable"}, payload,
+    )
+    job = result.get("output", {})
+    job_id = job.get("task_id")
+    if not job_id:
+        raise RuntimeError(f"Wan submission failed: {result.get('code', 'no task ID')}")
+    poll = base + "/tasks/" + quote(job_id, safe="")
+    deadline = time.monotonic() + config.get("timeout_seconds", 1800)
+    for attempt in range(config.get("max_polls", 180) + 1):
+        status = job.get("task_status")
+        # Signed media URLs are temporary credentials. Keep only job metadata.
+        write_json(output / "operation.json", {
+            "id": job_id, "status": status, "code": job.get("code") or result.get("code"),
+        })
+        if status == "SUCCEEDED":
+            target = output / "provider_original.mp4"
+            fetch(job["video_url"], target)
+            return target, {"provider": "dashscope-wan", "model": model, "operation": job_id}
+        if status not in {"PENDING", "RUNNING"}:
+            raise RuntimeError(f"Wan job {job_id} ended: {status}; see operation.json")
+        if time.monotonic() >= deadline or attempt == config.get("max_polls", 180):
+            raise TimeoutError(f"Wan job {job_id} pending; check before resubmitting")
+        wait(config.get("poll_seconds", 10))
+        result = request(poll, headers)
+        job = result.get("output", {})
+
+
 def generate(prompt, config, output, *, request=request_json, fetch=download, wait=time.sleep):
     provider = config['provider']
     if provider == 'gemini-veo':
@@ -38,14 +73,18 @@ def generate(prompt, config, output, *, request=request_json, fetch=download, wa
             raise MissingCredential(f"Configure {config['credential_env']} to enable {provider}")
         return veo(prompt, config, output)
     key = os.getenv(config['credential_env'])
+    private = config.get("_wan_settings", {}) if provider == "dashscope-wan" else {}
+    key = key or private.get("DASHSCOPE_API_KEY")
     if not key:
         raise MissingCredential(f"Configure {config['credential_env']} to enable {provider}")
-    model = os.getenv(config.get('override_env','')) or config['model']
+    model = os.getenv(config.get('override_env','')) or private.get('YANLING_WAN_MODEL') or config['model']
     conditioned = (Path(__file__).parents[1]/'prompts/video.txt').read_text()+'\n\nUSER TASK:\n'+prompt
     (output/'conditioned_prompt.txt').write_text(conditioned)
     base = config['base_url'].rstrip('/')
     headers = {'Authorization':f'Bearer {key}', 'Content-Type':'application/json'}
     parameters = dict(config.get('parameters', {}))
+    if provider == "dashscope-wan":
+        return _wan(conditioned, model, base, headers, parameters, output, config, request, fetch, wait)
     if provider == 'openrouter-video':
         submit = base+'/videos'
         payload = {'model':model, 'prompt':conditioned, **parameters}

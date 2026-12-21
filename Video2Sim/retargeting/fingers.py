@@ -191,7 +191,19 @@ def fit(motion, robot, qpos, mano_dir, output, smplx_dir=None):
         from .temporal import smooth_columns
 
         raw_errors[:, side_id] = errors[:, side_id]
-        filtered = smooth_columns(q[:, addresses], motion["time_s"])
+        if "hand_held" in motion:
+            # A global smoother leaks a future release into occluded frames.
+            observed = motion["hand_observed"][:, side_id]
+            filtered = q[:, addresses].copy()
+            edges = np.flatnonzero(np.diff(np.r_[False, observed, False]))
+            for start, end in edges.reshape(-1, 2):
+                filtered[start:end] = smooth_columns(
+                    filtered[start:end], motion["time_s"][start:end]
+                )
+            for i in np.flatnonzero(motion["hand_held"][:, side_id]):
+                filtered[i] = filtered[i - 1]
+        else:
+            filtered = smooth_columns(q[:, addresses], motion["time_s"])
         filtered = np.clip(filtered, bounds[:, 0], bounds[:, 1])
         for t in range(len(q)):
             data.qpos[:] = q[t]

@@ -897,6 +897,12 @@ def rollout(
         balance = assess_balance(
             qpos[:, root:root + 7], np.asarray(states)[:, root:root + 7], times, held, impact
         )
+        from .leg_quality import leg_quality
+
+        legs = leg_quality(model, qpos, np.asarray(states), times, events)
+        report["leg_quality"] = legs
+        if "stance_preserved" in legs:
+            report["acceptance_checks"]["stance_preserved"] = legs["stance_preserved"]
         fall_frame = balance["fall_frame"]
         if balance["terminal_stance"]["required"]:
             report["acceptance_checks"]["terminal_stance"] = balance["terminal_stance"]["passed"]
