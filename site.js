@@ -183,18 +183,33 @@ choose('scenes',plotLayouts);plotLayouts(0);
 choose('time',(_,t)=>{
  document.querySelectorAll('.compare img').forEach(el=>el.src='media/'+el.dataset.base+'-'+t.split(' ')[0]+'.webp');
 });
+const transfers=[
+ ['bag','Guided replay',document.querySelector('#motionNote').textContent],
+ ['drop','Kinematic reference','Compare the step and the reach as the lid opens. The object follows a prescribed trajectory in this reference.'],
+ ['panel','Guided replay','The target is the fifth floor. The simulated spring returns the button after the fingertip withdraws.'],
+ ['parcel','Motor replay','The HOI animation and the G1 replay share a source motion. G1 lifts the box from a raised stand and sets it down again. The display omits 25 settling frames.']
+];
 const poseLayer=document.querySelector('#poseLayer');
 let pairIndex=0;
 function showPair(resume){
- const on=poseLayer.checked;
- document.querySelector('.widepair').classList.toggle('active',on);
+ const [key,kind,note]=transfers[pairIndex];
+ const animated=key==='parcel';
+ const on=poseLayer.checked&&!animated;
+ poseLayer.closest('label').hidden=animated;
+ const viewer=document.querySelector('.widepair');
+ viewer.classList.toggle('active',on);
+ viewer.classList.toggle('animated',animated);
  const label=document.querySelector('[data-group=pairs] [aria-pressed=true]').textContent;
- switchFilm('.widepair video',(on?'pose':'pair')+pairIndex,label+(on?' · human, pose and G1':' · human and G1'),resume);
+ const origin=animated?'HOI animation':on?'Human video · Body joints':'Human video';
+ document.querySelector('#originLabel').textContent=origin;
+ document.querySelector('#targetLabel').textContent='G1 + O6 · '+kind;
+ document.querySelector('#motionNote').textContent=note;
+ switchFilm('.widepair video',(on?'track-':'demo-')+key,label+' · '+origin+' and G1',resume);
 }
-choose('pairs',i=>{pairIndex=i;showPair()});
+choose('pairs',i=>{if(i!==pairIndex){pairIndex=i;showPair()}});
 poseLayer.onchange=()=>{
  const video=document.querySelector('.widepair video');
  const time=video.currentTime,paused=video.paused;
- video.addEventListener('loadedmetadata',()=>{video.currentTime=time},{once:true});
  showPair(!paused);
+ if(time>0)video.currentTime=time;
 };

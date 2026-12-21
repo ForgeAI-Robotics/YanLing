@@ -148,7 +148,7 @@ body:has(dialog[open]){overflow:hidden}
 .drink{margin-top:0;padding-bottom:65px;grid-template-columns:1fr 42%;border-top:1px solid var(--border);padding-top:42px}
 .drink video{width:min(100%,300px);justify-self:center;aspect-ratio:320/568;border-radius:14px}
 .study video{aspect-ratio:16/9;border-radius:13px;object-fit:contain}
-.widepair video{aspect-ratio:1376/606}
+.widepair video{aspect-ratio:1134/720}
 .trace video{aspect-ratio:1136/720}
 .choices,.ends,.scores{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .choices{margin:28px 0 18px}
@@ -186,6 +186,15 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--tint);padding:1
 .compare figcaption{text-align:center}
 .poseToggle{display:block;cursor:pointer;margin-bottom:15px;font-size:14px}
 .poseToggle input{accent-color:var(--purple)}
-.widepair.active video{aspect-ratio:1600/528}
+.widepair.active video{aspect-ratio:1494/720}
 #transfer{border-top:1px solid var(--border)}
 @media(max-width:600px){.compare figcaption{font-size:11px}.widepair .auto{border-radius:5px}}
+
+.poseToggle[hidden]{display:none}
+.widepair.animated video{aspect-ratio:1448/720}
+#transfer .widepair,#transfer .ends{max-width:1020px;margin-inline:auto}
+#transfer .widepair video{max-height:76vh;background:#f6f5fc}
+#transfer .choices{margin-bottom:14px}
+#motionNote{margin-inline:auto;max-width:1020px;font-size:15px}
+@media(max-width:600px){#transfer .ends{font-size:11px;gap:4px}}
+@media(max-width:600px){#transfer .choices{display:grid;grid-template-columns:1fr 1fr}}
