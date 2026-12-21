@@ -1,0 +1,401 @@
+task,difficulty,x_cm,y_cm,yaw_deg,passed
+Push,easy,0.83,-2.11,-2.76,1
+Push,easy,2.17,-3.32,-3.2,1
+Push,easy,0.3,0.44,0.15,1
+Push,easy,-0.05,-0.01,-1.02,1
+Push,easy,1.39,-0.77,-3.6,1
+Push,easy,0.16,-1.92,3.72,1
+Push,easy,-0.69,-1.2,-0.93,1
+Push,easy,-0.43,2.12,-2.38,1
+Push,easy,1.42,3.97,4.63,1
+Push,easy,-3.25,3.63,0.43,1
+Push,easy,1.97,-2.15,3.36,1
+Push,easy,0.33,2.48,1.26,1
+Push,easy,-4.07,2.24,-1.77,1
+Push,easy,3.53,-0.08,4.82,1
+Push,easy,2.97,0.86,1.64,1
+Push,easy,-4.12,-0.1,2.47,1
+Push,easy,-1.67,0.36,-4.55,1
+Push,easy,0.24,-0.78,-0.02,1
+Push,easy,-0.81,-0.69,-4.2,1
+Push,easy,-0.17,0.32,-3.94,1
+Push,easy,3.71,0.19,4.24,1
+Push,easy,3.96,1.89,-0.46,1
+Push,easy,-2.66,1.95,2.3,1
+Push,easy,-0.06,1.24,3.27,1
+Push,easy,-0.85,0.12,1.87,1
+Push,easy,-0.15,-0.2,-2.02,1
+Push,easy,2.19,-0.81,-1.53,1
+Push,easy,-0.54,-4.76,-4.88,1
+Push,easy,2.59,2.32,2.9,1
+Push,easy,-2.45,-1.15,0.79,1
+Push,medium,10.2,1.48,-13.3,1
+Push,medium,9.52,-8.4,13.37,1
+Push,medium,-2.6,-4.29,-0.27,1
+Push,medium,7.99,5.11,2.69,1
+Push,medium,8.81,-2.57,-11.46,1
+Push,medium,0.4,14.17,7.16,1
+Push,medium,-10.14,-6.59,12.42,1
+Push,medium,-8.41,0.55,-6.92,1
+Push,medium,-11.21,9.39,-12.07,1
+Push,medium,-2.69,9.41,-4.16,1
+Push,medium,-12.04,-4.63,-6.16,1
+Push,medium,-8.72,-7.15,14.7,1
+Push,medium,3.15,4.69,-10.06,1
+Push,medium,9.59,-6.85,-5.05,1
+Push,medium,-7.13,4.92,-5.51,1
+Push,medium,10.06,10.89,5.83,1
+Push,medium,-7.81,1.59,-3.53,1
+Push,medium,4.27,-5.36,13.71,1
+Push,medium,10.32,2.46,-14.74,1
+Push,medium,1.78,-6.8,-8.97,1
+Push,medium,-3.17,-9.54,-1.62,1
+Push,medium,6.73,5.91,11.83,1
+Push,medium,-1.45,-7.33,-2.77,1
+Push,medium,-4.04,4.86,9.4,1
+Push,medium,6.6,-11.59,8.0,1
+Push,medium,12.16,5.06,4.88,1
+Push,medium,-7.89,-1.68,1.01,1
+Push,medium,1.41,5.69,-9.45,1
+Push,medium,-12.43,-0.04,0.08,1
+Push,medium,-4.37,12.81,10.19,1
+Push,medium,2.42,-4.93,3.99,1
+Push,medium,3.89,8.77,-7.87,1
+Push,medium,-7.16,-8.51,-10.66,1
+Push,medium,-5.72,2.17,8.67,1
+Push,medium,-0.0,11.59,-1.42,1
+Push,medium,-0.99,-13.74,-13.73,1
+Push,medium,-7.24,12.45,10.95,1
+Push,medium,6.22,-2.37,6.58,1
+Push,medium,1.62,-10.71,3.13,1
+Push,medium,7.54,-0.18,1.93,1
+Push,hard,29.04,5.23,1.68,1
+Push,hard,-23.48,15.11,2.14,1
+Push,hard,25.52,-12.11,-13.86,1
+Push,hard,19.11,7.43,12.26,1
+Push,hard,17.81,-17.14,-0.59,1
+Push,hard,-15.04,22.87,24.65,1
+Push,hard,13.52,-19.71,23.26,1
+Push,hard,-20.47,16.27,-3.45,1
+Push,hard,-23.87,-3.33,-23.78,1
+Push,hard,26.67,-10.88,-6.9,1
+Push,hard,-11.15,-13.05,18.82,1
+Push,hard,3.91,26.5,-24.78,1
+Push,hard,12.45,10.32,11.14,1
+Push,hard,16.06,9.8,-27.28,1
+Push,hard,-6.01,15.5,-21.2,1
+Push,hard,13.11,18.4,-10.93,1
+Push,hard,-25.08,4.23,6.08,1
+Push,hard,2.08,20.23,5.27,1
+Push,hard,-13.25,-8.75,26.55,1
+Push,hard,-6.28,-20.34,20.87,1
+Push,hard,0.69,-18.36,28.67,1
+Push,hard,7.45,-28.35,-19.75,1
+Push,hard,6.06,-13.89,14.86,1
+Push,hard,21.79,-0.72,-28.93,1
+Push,hard,8.65,15.48,16.71,1
+Push,hard,-15.23,-12.49,-14.58,1
+Push,hard,-22.45,6.65,-17.73,1
+Push,hard,-7.6,24.54,-8.73,1
+Push,hard,-9.12,-20.39,-5.29,1
+Push,hard,-17.63,-7.24,8.19,1
+Align & dock,easy,0.27,1.05,-1.4,1
+Align & dock,easy,0.11,-0.08,3.48,1
+Align & dock,easy,-3.17,3.05,-3.84,1
+Align & dock,easy,-2.67,-3.05,1.92,1
+Align & dock,easy,-4.62,-0.13,-2.29,1
+Align & dock,easy,-0.84,0.12,-3.25,1
+Align & dock,easy,-1.41,2.63,-0.93,1
+Align & dock,easy,-0.27,0.36,4.2,1
+Align & dock,easy,-0.38,3.15,-2.9,1
+Align & dock,easy,-4.07,1.45,-1.17,1
+Align & dock,easy,-0.61,-0.27,2.41,1
+Align & dock,easy,2.53,-2.64,-4.76,1
+Align & dock,easy,-0.05,1.51,4.54,1
+Align & dock,easy,0.88,2.56,-4.61,1
+Align & dock,easy,2.56,0.1,0.06,1
+Align & dock,easy,2.27,3.2,2.2,1
+Align & dock,easy,-0.46,-0.29,0.77,1
+Align & dock,easy,0.17,-3.03,1.38,1
+Align & dock,easy,1.4,-0.02,-2.53,1
+Align & dock,easy,-3.12,1.98,3.68,1
+Align & dock,easy,-1.28,-1.11,-0.4,1
+Align & dock,easy,1.08,-4.63,-1.7,1
+Align & dock,easy,-0.93,-4.88,-4.07,1
+Align & dock,easy,0.27,0.15,3.07,1
+Align & dock,easy,1.78,-2.89,-0.18,1
+Align & dock,easy,-1.07,-2.22,-3.48,1
+Align & dock,easy,1.19,-0.49,2.94,1
+Align & dock,easy,1.84,0.49,4.76,1
+Align & dock,easy,1.42,1.5,0.39,1
+Align & dock,easy,1.03,-1.98,1.16,1
+Align & dock,medium,-2.57,-8.99,11.22,1
+Align & dock,medium,2.05,4.96,-0.38,1
+Align & dock,medium,8.5,3.01,13.12,1
+Align & dock,medium,8.47,5.63,-1.25,1
+Align & dock,medium,8.41,8.51,-5.59,1
+Align & dock,medium,-10.11,-7.37,-7.32,1
+Align & dock,medium,-0.18,-9.77,8.1,1
+Align & dock,medium,5.6,-2.6,-2.43,1
+Align & dock,medium,-10.8,-7.47,2.95,1
+Align & dock,medium,12.85,-0.8,-12.75,1
+Align & dock,medium,8.0,-1.77,-1.65,1
+Align & dock,medium,-12.91,-4.64,5.93,1
+Align & dock,medium,4.33,7.85,4.03,1
+Align & dock,medium,-4.68,7.34,-6.7,1
+Align & dock,medium,3.97,-6.08,-10.74,1
+Align & dock,medium,6.28,-4.29,-8.12,1
+Align & dock,medium,-9.88,5.65,-13.65,1
+Align & dock,medium,-5.48,-6.23,9.28,1
+Align & dock,medium,5.0,-11.03,4.58,1
+Align & dock,medium,-14.2,1.01,10.39,1
+Align & dock,medium,-9.02,8.3,-4.61,1
+Align & dock,medium,9.95,8.86,8.99,1
+Align & dock,medium,-10.46,-2.68,0.25,1
+Align & dock,medium,5.03,-6.0,-10.47,1
+Align & dock,medium,2.56,-11.24,-12.79,0
+Align & dock,medium,9.16,2.9,-11.27,1
+Align & dock,medium,5.16,0.77,3.63,1
+Align & dock,medium,-6.16,1.75,2.24,1
+Align & dock,medium,-0.14,14.41,-14.62,1
+Align & dock,medium,4.39,-3.92,14.97,1
+Align & dock,medium,-1.32,7.05,12.66,1
+Align & dock,medium,-6.07,8.31,-3.3,1
+Align & dock,medium,-2.48,-6.44,7.0,1
+Align & dock,medium,-14.49,-0.63,-9.01,1
+Align & dock,medium,0.29,5.71,-8.73,1
+Align & dock,medium,-3.57,10.55,6.1,1
+Align & dock,medium,-12.71,5.66,11.6,1
+Align & dock,medium,-3.2,-5.67,1.19,1
+Align & dock,medium,3.51,14.35,13.64,1
+Align & dock,medium,0.18,-10.62,-3.89,1
+Align & dock,hard,14.57,17.73,12.16,1
+Align & dock,hard,-27.04,10.75,-26.9,0
+Align & dock,hard,17.08,0.41,-7.58,1
+Align & dock,hard,-15.11,19.18,9.66,0
+Align & dock,hard,17.55,-0.42,-13.89,1
+Align & dock,hard,-20.05,-1.41,28.79,0
+Align & dock,hard,11.29,-22.82,-22.92,0
+Align & dock,hard,1.32,19.44,26.23,1
+Align & dock,hard,-15.29,-14.26,10.01,1
+Align & dock,hard,-12.74,25.36,-25.06,0
+Align & dock,hard,-25.3,-9.64,18.6,1
+Align & dock,hard,19.43,-8.71,24.04,1
+Align & dock,hard,-23.54,-10.76,-10.59,1
+Align & dock,hard,-2.42,-26.48,-0.59,1
+Align & dock,hard,-10.35,-19.77,23.32,1
+Align & dock,hard,-16.22,9.62,-19.97,1
+Align & dock,hard,-16.54,14.08,-21.04,0
+Align & dock,hard,-16.87,1.56,17.06,1
+Align & dock,hard,1.97,15.2,7.08,1
+Align & dock,hard,11.9,-11.06,5.5,1
+Align & dock,hard,21.81,-8.92,21.98,1
+Align & dock,hard,16.8,6.58,-4.34,1
+Align & dock,hard,-8.35,-28.37,3.48,1
+Align & dock,hard,-15.82,-24.22,-17.89,0
+Align & dock,hard,23.9,13.81,0.85,1
+Align & dock,hard,-3.58,15.52,-28.62,1
+Align & dock,hard,9.01,21.45,-8.27,1
+Align & dock,hard,20.13,17.13,-14.17,1
+Align & dock,hard,2.75,-24.38,-3.61,0
+Align & dock,hard,10.9,-16.6,14.45,0
+Pull & turn,easy,-1.48,-2.44,4.93,1
+Pull & turn,easy,0.0,-0.06,-2.85,0
+Pull & turn,easy,-0.16,-0.35,2.99,1
+Pull & turn,easy,-1.96,1.51,1.46,1
+Pull & turn,easy,1.12,-0.11,2.5,1
+Pull & turn,easy,-4.4,0.35,1.15,1
+Pull & turn,easy,0.27,3.87,-1.71,0
+Pull & turn,easy,3.4,2.67,3.25,1
+Pull & turn,easy,0.47,1.16,-1.1,1
+Pull & turn,easy,-3.45,-0.75,2.07,1
+Pull & turn,easy,-4.61,-0.62,-0.4,0
+Pull & turn,easy,-4.39,1.77,-1.59,1
+Pull & turn,easy,0.45,0.57,3.62,1
+Pull & turn,easy,2.56,-1.94,4.39,1
+Pull & turn,easy,0.84,-0.18,0.5,1
+Pull & turn,easy,-2.67,3.08,-4.59,0
+Pull & turn,easy,-2.34,-2.51,-3.38,1
+Pull & turn,easy,-1.76,1.26,-2.06,1
+Pull & turn,easy,2.31,-1.34,0.87,1
+Pull & turn,easy,1.23,-1.57,-3.83,0
+Pull & turn,easy,1.28,-2.53,-0.24,1
+Pull & turn,easy,3.11,0.04,-4.2,0
+Pull & turn,easy,0.24,-1.55,-3.06,0
+Pull & turn,easy,0.63,0.18,-2.45,0
+Pull & turn,easy,-0.41,1.4,-4.89,0
+Pull & turn,easy,-1.62,4.68,-0.79,1
+Pull & turn,easy,0.26,1.8,0.28,1
+Pull & turn,easy,-0.96,-3.54,4.01,1
+Pull & turn,easy,0.28,0.13,3.9,1
+Pull & turn,easy,-1.96,-1.08,1.72,1
+Pull & turn,medium,-5.47,5.38,7.06,1
+Pull & turn,medium,2.01,-5.99,-10.44,0
+Pull & turn,medium,2.73,13.34,-4.43,1
+Pull & turn,medium,14.13,3.04,-14.55,0
+Pull & turn,medium,-5.03,-9.17,10.12,1
+Pull & turn,medium,-5.01,1.04,-1.33,1
+Pull & turn,medium,-0.04,9.38,9.36,0
+Pull & turn,medium,12.94,6.77,6.64,1
+Pull & turn,medium,-0.1,-8.04,11.82,0
+Pull & turn,medium,7.91,3.36,-0.63,1
+Pull & turn,medium,-1.08,5.92,3.38,0
+Pull & turn,medium,-7.74,-7.71,8.87,0
+Pull & turn,medium,-9.09,1.01,-7.28,0
+Pull & turn,medium,-4.85,5.09,-12.09,0
+Pull & turn,medium,-9.54,-1.56,13.27,0
+Pull & turn,medium,7.59,-8.59,10.56,1
+Pull & turn,medium,11.28,-4.25,2.79,1
+Pull & turn,medium,-5.58,-0.32,7.9,1
+Pull & turn,medium,1.77,-7.8,-1.76,0
+Pull & turn,medium,12.24,-2.35,12.6,0
+Pull & turn,medium,-10.88,4.07,-5.61,0
+Pull & turn,medium,8.18,1.2,0.78,1
+Pull & turn,medium,-5.51,3.6,-3.72,0
+Pull & turn,medium,10.66,-6.68,0.62,1
+Pull & turn,medium,6.03,-4.4,-2.4,0
+Pull & turn,medium,3.45,-4.82,-8.69,0
+Pull & turn,medium,-8.45,-9.66,14.37,1
+Pull & turn,medium,-5.14,13.91,-7.71,0
+Pull & turn,medium,-1.54,-5.17,-4.88,0
+Pull & turn,medium,1.52,-10.92,1.96,0
+Pull & turn,medium,-7.87,-3.94,-10.88,0
+Pull & turn,medium,3.51,9.25,13.73,1
+Pull & turn,medium,9.49,10.17,-6.63,0
+Pull & turn,medium,1.11,13.1,4.62,1
+Pull & turn,medium,14.04,-1.38,5.31,1
+Pull & turn,medium,-8.99,-5.85,-11.82,0
+Pull & turn,medium,5.09,4.67,-14.24,0
+Pull & turn,medium,5.87,8.12,3.81,1
+Pull & turn,medium,-5.15,-10.7,-13.05,0
+Pull & turn,medium,-7.3,11.07,-9.34,0
+Pull & turn,hard,25.44,-11.16,6.93,0
+Pull & turn,hard,-14.24,15.73,-16.0,0
+Pull & turn,hard,-2.67,-17.16,-21.09,0
+Pull & turn,hard,-13.66,-17.97,-4.46,0
+Pull & turn,hard,-15.58,-12.45,-18.52,0
+Pull & turn,hard,16.53,-10.08,24.2,1
+Pull & turn,hard,-1.63,-15.72,-27.25,0
+Pull & turn,hard,16.88,21.14,20.66,0
+Pull & turn,hard,10.72,27.88,3.05,0
+Pull & turn,hard,20.58,-1.41,-13.84,0
+Pull & turn,hard,19.67,14.2,26.2,1
+Pull & turn,hard,-24.6,-5.42,23.56,1
+Pull & turn,hard,-29.04,2.37,19.68,1
+Pull & turn,hard,-22.31,-0.36,-17.62,0
+Pull & turn,hard,18.89,7.22,-7.9,0
+Pull & turn,hard,-19.17,10.66,-22.44,0
+Pull & turn,hard,-13.75,21.73,12.7,0
+Pull & turn,hard,4.02,-23.19,-2.91,0
+Pull & turn,hard,-14.57,3.96,-25.4,0
+Pull & turn,hard,10.07,-15.68,11.57,1
+Pull & turn,hard,3.04,17.51,-11.68,0
+Pull & turn,hard,-0.28,26.15,0.69,0
+Pull & turn,hard,-9.11,25.33,29.25,0
+Pull & turn,hard,12.76,9.94,4.12,1
+Pull & turn,hard,7.27,-16.8,-0.1,1
+Pull & turn,hard,-7.09,-15.05,15.69,1
+Pull & turn,hard,22.72,-17.29,9.42,1
+Pull & turn,hard,-3.56,28.18,17.5,0
+Pull & turn,hard,-22.49,-10.71,-28.5,0
+Pull & turn,hard,23.23,2.63,-9.21,0
+Lift keyboard,easy,3.36,2.81,2.08,1
+Lift keyboard,easy,1.56,0.69,-0.98,1
+Lift keyboard,easy,-0.44,1.58,4.9,1
+Lift keyboard,easy,-4.04,-2.14,-0.4,1
+Lift keyboard,easy,0.38,-0.38,0.17,1
+Lift keyboard,easy,-1.08,0.89,0.89,1
+Lift keyboard,easy,1.94,-0.22,-0.13,1
+Lift keyboard,easy,-1.99,-0.48,-4.42,1
+Lift keyboard,easy,0.19,0.35,-1.97,1
+Lift keyboard,easy,1.94,1.19,0.45,1
+Lift keyboard,easy,0.83,-0.36,1.95,1
+Lift keyboard,easy,-0.09,0.04,3.56,1
+Lift keyboard,easy,-4.86,0.56,4.1,1
+Lift keyboard,easy,-4.02,-0.15,1.29,1
+Lift keyboard,easy,0.14,0.18,-3.57,1
+Lift keyboard,easy,0.12,-1.0,2.65,1
+Lift keyboard,easy,4.68,0.21,-3.9,1
+Lift keyboard,easy,3.22,-1.59,-1.2,1
+Lift keyboard,easy,-0.02,4.22,-2.37,1
+Lift keyboard,easy,-1.06,3.17,-4.81,1
+Lift keyboard,easy,-2.65,0.9,-2.69,1
+Lift keyboard,easy,1.48,-2.68,4.64,1
+Lift keyboard,easy,-0.5,0.61,2.88,1
+Lift keyboard,easy,2.32,-3.09,3.05,1
+Lift keyboard,easy,-0.08,-2.54,3.68,1
+Lift keyboard,easy,-1.86,-2.71,-4.15,1
+Lift keyboard,easy,-0.89,-0.95,1.44,1
+Lift keyboard,easy,-0.65,-2.4,-3.33,1
+Lift keyboard,easy,-1.27,-3.47,-1.5,1
+Lift keyboard,easy,0.88,2.79,-2.0,1
+Lift keyboard,medium,1.65,-5.32,-14.32,1
+Lift keyboard,medium,9.43,0.38,-13.97,1
+Lift keyboard,medium,5.6,-9.93,3.67,1
+Lift keyboard,medium,-12.75,3.7,-6.44,1
+Lift keyboard,medium,-10.93,8.52,12.87,0
+Lift keyboard,medium,4.65,-13.84,3.97,1
+Lift keyboard,medium,-11.82,1.0,-5.05,1
+Lift keyboard,medium,-9.87,-3.65,-12.42,1
+Lift keyboard,medium,-10.81,5.37,-8.39,1
+Lift keyboard,medium,-7.05,8.58,10.92,1
+Lift keyboard,medium,-2.22,14.73,-3.68,1
+Lift keyboard,medium,2.76,10.49,6.81,1
+Lift keyboard,medium,-3.95,-6.3,7.75,1
+Lift keyboard,medium,8.76,-11.43,-0.71,1
+Lift keyboard,medium,10.52,-8.7,-5.68,1
+Lift keyboard,medium,-11.01,-6.14,12.14,0
+Lift keyboard,medium,0.51,10.3,11.85,1
+Lift keyboard,medium,3.33,5.58,-11.34,1
+Lift keyboard,medium,2.02,4.67,-8.21,1
+Lift keyboard,medium,12.11,5.32,0.74,1
+Lift keyboard,medium,-4.88,-6.51,-1.41,1
+Lift keyboard,medium,5.39,7.09,-12.89,1
+Lift keyboard,medium,-2.16,6.12,-9.56,1
+Lift keyboard,medium,-4.6,8.93,14.26,1
+Lift keyboard,medium,-8.02,-2.14,-2.17,1
+Lift keyboard,medium,7.6,-0.45,5.38,1
+Lift keyboard,medium,4.77,2.66,9.5,1
+Lift keyboard,medium,-2.28,9.26,-10.35,1
+Lift keyboard,medium,7.35,-3.11,10.2,1
+Lift keyboard,medium,-3.71,-7.9,1.72,1
+Lift keyboard,medium,8.84,2.71,8.46,1
+Lift keyboard,medium,4.38,4.01,6.44,1
+Lift keyboard,medium,8.06,-5.83,-2.58,1
+Lift keyboard,medium,-4.93,3.55,13.91,1
+Lift keyboard,medium,-0.78,-14.18,1.12,1
+Lift keyboard,medium,-12.42,-1.15,-10.57,1
+Lift keyboard,medium,1.3,-11.5,5.02,1
+Lift keyboard,medium,-5.39,-4.45,-7.14,1
+Lift keyboard,medium,-2.19,-12.74,-4.48,1
+Lift keyboard,medium,6.69,-2.15,2.61,1
+Lift keyboard,hard,13.71,14.14,21.18,1
+Lift keyboard,hard,13.45,7.94,-10.97,1
+Lift keyboard,hard,-2.36,-23.86,26.09,0
+Lift keyboard,hard,-15.14,-19.18,19.31,0
+Lift keyboard,hard,22.84,-2.03,0.11,1
+Lift keyboard,hard,0.26,24.96,13.55,1
+Lift keyboard,hard,8.64,-14.14,-19.81,1
+Lift keyboard,hard,-19.48,22.14,-17.72,0
+Lift keyboard,hard,-6.79,24.83,16.02,1
+Lift keyboard,hard,19.58,-17.81,11.2,1
+Lift keyboard,hard,2.52,-21.38,-3.13,1
+Lift keyboard,hard,-13.34,-9.29,25.43,0
+Lift keyboard,hard,25.42,-15.77,-6.14,1
+Lift keyboard,hard,26.12,9.2,22.36,1
+Lift keyboard,hard,-16.42,5.67,-21.2,0
+Lift keyboard,hard,-13.91,-11.45,-13.39,1
+Lift keyboard,hard,22.12,0.89,-9.95,1
+Lift keyboard,hard,-14.73,-3.62,-26.52,1
+Lift keyboard,hard,-27.14,-3.63,-1.83,0
+Lift keyboard,hard,-10.64,18.53,-14.03,1
+Lift keyboard,hard,-22.38,17.1,4.86,0
+Lift keyboard,hard,-3.22,-26.44,7.86,0
+Lift keyboard,hard,-20.18,0.16,-24.01,1
+Lift keyboard,hard,10.29,15.53,29.1,1
+Lift keyboard,hard,-15.59,8.25,-5.16,1
+Lift keyboard,hard,21.23,-9.14,2.43,1
+Lift keyboard,hard,5.46,18.38,-28.4,1
+Lift keyboard,hard,6.61,19.93,9.56,1
+Lift keyboard,hard,-8.85,-27.11,-22.8,1
+Lift keyboard,hard,9.62,-23.09,14.92,0

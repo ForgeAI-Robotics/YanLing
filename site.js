@@ -116,3 +116,85 @@ for (const chapter of chapters) {
     updateClip(stage);
   });
 }
+
+function choose(group,fn){
+ const buttons=[...document.querySelectorAll('[data-group="'+group+'"] button')];
+ buttons.forEach((btn,i)=>btn.onclick=()=>{
+   buttons.forEach(b=>b.setAttribute('aria-pressed',String(b===btn)));
+   fn(i,btn.textContent);
+ });
+}
+function switchFilm(selector,file,label,resume=!motion.matches){
+ const v=document.querySelector(selector);
+ if(!v.paused){pausedByPage.add(v);v.pause()}
+ v.poster='media/'+file+'.webp';
+ v.src='media/'+file+'.mp4';
+ v.setAttribute('aria-label',label);
+ v.preload='auto';v.load();
+ if(resume)v.play().catch(()=>{});
+}
+choose('floor',(_,label)=>switchFilm('.floors video','floor_'+label,'Elevator · '+label));
+for(const block of document.querySelectorAll('.trace')){
+ const v=block.querySelector('video'),out=block.querySelector('output');
+ const ctx=block.querySelector('canvas').getContext('2d'),values=measurements[block.dataset.name];
+ const y=x=>120-x/Math.max(...values)*100;
+ function draw(){
+   const index=Math.min(values.length-1,Math.round(v.currentTime*30));
+   ctx.clearRect(0,0,900,140);
+   for(const [n,color] of [[values.length-1,'#ccc3e0'],[index,'#6443b9']]){
+     ctx.strokeStyle=color;ctx.lineWidth=5;ctx.beginPath();
+     for(let i=0;i<=n;i++)ctx.lineTo(i*899/(values.length-1),y(values[i]));
+     ctx.stroke();
+   }
+   ctx.fillStyle='#6443b9';ctx.beginPath();ctx.arc(index*899/(values.length-1),y(values[index]),8,0,7);ctx.fill();
+   out.textContent=values[index].toFixed(2)+' '+block.dataset.unit;
+ }
+ v.addEventListener('timeupdate',draw);draw();
+}
+const plot=document.querySelector('#plot'),ctx=plot.getContext('2d');
+let points=[];
+function plotLayouts(i){
+ const rows=measurements.points.filter(x=>x[0]===i);
+ document.querySelector('#count').textContent=rows.filter(x=>x[5]).length+' / 100 passed';
+ document.querySelector('#bands').innerHTML=['easy','medium','hard'].map(b=>{
+   const a=rows.filter(x=>x[1]===b),n=a.filter(x=>x[5]).length;
+   return '<div class="ends"><strong>'+b.toUpperCase()+'</strong>'+n+' / '+a.length+'</div><meter aria-label="'+b+'" max="'+a.length+'" value="'+n+'"></meter>';
+ }).join('');
+ const scale=215/Math.max(...rows.flatMap(x=>[Math.abs(x[2]),Math.abs(x[3])]));
+ ctx.clearRect(0,0,900,520);ctx.strokeStyle='#ccc3e0';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(0,260);ctx.lineTo(900,260);ctx.moveTo(450,0);ctx.lineTo(450,520);ctx.stroke();
+ ctx.fillStyle='#635b75';ctx.font='24px sans-serif';ctx.fillText('+X (cm)',790,247);ctx.fillText('+Y',460,23);
+ points=rows.map(r=>{
+   const x=450+r[2]*scale,y=260-r[3]*scale;
+   ctx.beginPath();
+   if(r[5]){ctx.fillStyle='#6443b9';ctx.arc(x,y,8,0,7);ctx.fill()}
+   else{ctx.strokeStyle='#bd502c';ctx.lineWidth=4;ctx.moveTo(x-7,y-7);ctx.lineTo(x+7,y+7);ctx.moveTo(x+7,y-7);ctx.lineTo(x-7,y+7);ctx.stroke()}
+   return {x,y,r};
+ });
+ document.querySelector('#read').textContent='Select a point to inspect its pose.';
+}
+function inspectPoint(e){
+ const rect=plot.getBoundingClientRect(),x=(e.clientX-rect.left)*900/rect.width,y=(e.clientY-rect.top)*520/rect.height;
+ const dist=p=>Math.hypot(p.x-x,p.y-y);
+ const r=points.reduce((a,b)=>dist(a)<dist(b)?a:b).r;
+ document.querySelector('#read').textContent=r[1]+' · ('+r[2]+', '+r[3]+') cm · '+r[4]+'° · '+(r[5]?'passed':'failed');
+}
+plot.onpointermove=plot.onpointerdown=inspectPoint;
+choose('scenes',plotLayouts);plotLayouts(0);
+choose('time',(_,t)=>{
+ document.querySelectorAll('.compare img').forEach(el=>el.src='media/'+el.dataset.base+'-'+t.split(' ')[0]+'.webp');
+});
+const poseLayer=document.querySelector('#poseLayer');
+let pairIndex=0;
+function showPair(resume){
+ const on=poseLayer.checked;
+ document.querySelector('.widepair').classList.toggle('active',on);
+ const label=document.querySelector('[data-group=pairs] [aria-pressed=true]').textContent;
+ switchFilm('.widepair video',(on?'pose':'pair')+pairIndex,label+(on?' · human, pose and G1':' · human and G1'),resume);
+}
+choose('pairs',i=>{pairIndex=i;showPair()});
+poseLayer.onchange=()=>{
+ const video=document.querySelector('.widepair video');
+ const time=video.currentTime,paused=video.paused;
+ video.addEventListener('loadedmetadata',()=>{video.currentTime=time},{once:true});
+ showPair(!paused);
+};
