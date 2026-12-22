@@ -209,7 +209,15 @@ class Student(nn.Module):
             self.register_buffer("options", torch.tensor([[1.0, 300, 120, 0.5, 0.5]]))
 
     def sense(self, x, prev):
-        return visible(self.task, x, (prev - self.off) / self.scale, self.fingers, self.desk)
+        z = visible(self.task, x, (prev - self.off) / self.scale, self.fingers, self.desk)
+        if getattr(self, "blind_actor", False):
+            # Hold the prior at the central layout and hide all current object channels.
+            z = z.clone()
+            z[:, 117:] = 0
+            z[:, 117:119] = self.centers[0, :2]
+            if self.task == "pedal":
+                z[:, 120:122] = self.centers[0, 2:]
+        return z
 
     def response_feature(self, start, now):
         if self.task == "chair":
@@ -225,6 +233,8 @@ class Student(nn.Module):
         blend = mix(initial[:, : self.dim], self.centers, self.radius).double() @ self.project
         when = (blend.float() @ self.delay).round().clamp(70, 200)
         miss = torch.where(t == when, prob, mem[:, 1:2])
+        if getattr(self, "blind_actor", False):
+            miss = torch.zeros_like(miss)
         return torch.cat((t + 1, miss, initial), 1)
 
     def intent(self, mem):

@@ -50,6 +50,7 @@ def load(work, folder, xml, controller, choice):
     student = Student(
         task, cfg["rank"], folder, controller, bank, jug_recovery=cfg.get("jug_recovery", False)
     )
+    student.blind_actor = cfg.get("blind_actor", False)
     student.load_state_dict(torch.load(work / "prior.pt", weights_only=True, map_location="cpu"))
     state = torch.load(work / (choice + ".pt"), weights_only=True, map_location="cpu")
     student.actor.load_state_dict(state["actor"])

@@ -49,6 +49,8 @@ class Runtime(JointTraining):
             actor_lr=rate,
             motor_profile=profile,
             jug_recovery=options.jug_recovery,
+            blind_actor=getattr(options, "blind_actor", False),
+            blind_dynamics=getattr(options, "blind_dynamics", False),
         )
         self.sim = s = Sim(task, n, fixture(task, options.folder, options.xml, profile))
         self.bank = b = Bank(s, options.folder, "cuda")
@@ -59,6 +61,8 @@ class Runtime(JointTraining):
         self.student.requires_grad_(False)
         self.actor = self.student.actor.requires_grad_(True)
         self.world = native_world(task, options.weights, "cuda")
+        self.student.blind_actor = args.blind_actor
+        self.world.blind_dynamics = args.blind_dynamics
         self.value = net(b.x.shape[-1] + 41, 1).cuda()
         parent = None
         if options.warm_start:
@@ -72,6 +76,9 @@ class Runtime(JointTraining):
                 "xml_sha256": sha256(options.xml),
                 "controller": EXPORT_SHA256,
             }
+            for flag in ("blind_actor", "blind_dynamics"):
+                if cfg.get(flag, False) != getattr(args, flag):
+                    raise ValueError(f"Incompatible observation mode: {flag}")
             if cfg.get("jug_recovery", False) != args.jug_recovery:
                 raise ValueError("Parent and child recovery profiles must match")
             if any(cfg.get(k) != v for k, v in expected.items()):

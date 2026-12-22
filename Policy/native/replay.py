@@ -195,6 +195,20 @@ class ScalarReplay:
             unsafe,
             metrics.desk_error(d) if self.task == "chair" else None,
         )
+        if self.task == "pedal":
+            feet = np.asarray(bodies)[-100:, 5:7]
+            axes = np.asarray(tilt)[-100:]
+            checks = {
+                "speed": np.linalg.norm(np.asarray(velocities)[-100:, :2], axis=1).mean() < 0.08,
+                "height": np.asarray(poses)[-100:, 2].min() > 0.61,
+                "support": (np.asarray(contacts)[-100:, :2] > 0).all(1).mean() >= 0.8,
+                "drift": np.linalg.norm(feet - feet.mean(0), axis=-1).max() < 0.03,
+                "tilt": axes[:, 5:7].min() > np.cos(np.deg2rad(15)),
+                "torso": axes[:, 1].min() > np.cos(np.deg2rad(12)),
+            }
+            r["terminal_veto"] = [k for k, ok in checks.items() if not ok]
+            r["lid_peak_rad"] = float(np.asarray(poses)[:, 58].max())
+            r["detached"] = not held[-1]
         if fault:
             travel = float(np.linalg.norm(poses[-1][58:60] - poses[0][58:60]))
             veto = metrics.fault_veto(

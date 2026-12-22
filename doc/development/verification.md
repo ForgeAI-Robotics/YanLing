@@ -84,3 +84,13 @@ To validate a retained simulation run's scene and asset layout, add
 - External video requires measured object motion to qualify interacting
   references. Deformable paper, calibrated hardware contact and autonomous
   balance remain outside the current verification.
+### Recount a paired panel
+
+`python scripts/paired_report.py --matched matched.csv --videos panel`
+reads one row per unique case with binary outcomes for yanling, grail and
+gmr at suffixes _1, _3, _9, _13 and no suffix for full search. The separate
+acquisition panel uses a line per request in prompts, catalog/N/catalog_candidates.json,
+results/request-N for interaction runs and wan-results/request-N for generation
+and downstream observations. N starts at 1. The tool checks returned file hashes,
+counts retries per prompt and excludes held hand estimates. Private panel inputs
+are not distributed.

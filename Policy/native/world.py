@@ -63,7 +63,12 @@ class PortableDynamics(nn.Module):
 
     def forward(self, state, action, domain):
         g1, hands, obj = self.components(state)
-        delta = self.dynamics(self.features(state), action, self.body.normalize_xi(domain))
+        inputs = self.features(state)
+        if getattr(self, "blind_dynamics", False):
+            # Mask the learned delta model only. Integration and losses stay paired.
+            inputs = inputs.clone()
+            inputs[..., 71 + 2 * self.o6_joints :] = 0
+        delta = self.dynamics(inputs, action, self.body.normalize_xi(domain))
         body = self.body.integrate(g1, delta[..., :70])
         fingers = 70 + 2 * self.o6_joints
         q, v = hands.chunk(2, dim=-1)

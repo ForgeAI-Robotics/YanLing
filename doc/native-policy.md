@@ -72,3 +72,31 @@ the experimental export remain separate from this option.
 Read `policy/native-<task>/results/result.json` under the run. The manifest indexes the active attempt and hashes. In that attempt, prior.pt contains the fitted student, latest.pt the latest joint update and best.pt the best development snapshot. To warm start a new attempt, pass `--warm-start /absolute/path/to/best.pt` with its original config and prior alongside. This starts a fresh curriculum and optimizers. Development rollback within a run also restores Adam state. Monitor schedule.jsonl and full_course.jsonl. Smoke mode performs one update. Pilot mode performs ten updates and saves latest.pt. Neither mode selects a best candidate.
 
 A held-out panel requires at least 22/24 normal completions and 12/12 recoveries with no incomplete or quality-vetoed trial. It tests locked-lid retention after at least five pedal contact frames, blocked-chair withdrawal and missed-grasp recovery. Each rollout includes two extra seconds and a separate replay of the 41 commands. No score authorizes hardware. A warm start from a different research-only controller architecture needs a separate compatibility check. The native defaults fit the shared paired prior and exclude experimental task-specific correction heads.
+
+## Paired pedal diagnostic
+
+Use a verified pedal bank and its calibrated XML in the native environment.
+Each command allocates a separate attempt. Keep evaluation seeds distinct from development seeds.
+
+```bash
+python -m Policy.native.study "$BANK" "$XML" --results "$RESULTS"
+python -m Policy.native.study "$BANK" "$XML" --results "$RESULTS" --blind-dynamics
+python -m Policy.native.study "$BANK" "$XML" --results "$RESULTS" --blind-actor
+python -m Policy.native.study "$BANK" "$XML" --results "$RESULTS" --blind-actor --blind-dynamics
+```
+
+For each printed attempt directory set WORK and run the following commands.
+
+```bash
+python -m Policy.native.study "$BANK" "$XML" --evaluate "$WORK" --choice initial
+python -m Policy.native.study "$BANK" "$XML" --evaluate "$WORK" --choice latest
+python -m Policy.native.forecast "$WORK" "$BANK"
+```
+
+The fixed schedule uses seed 42, 128 environments, batches of 64 and 100 actor updates.
+The actor mask fixes the central layout and nominal branch, hiding live object channels
+from both the prior and residual. The dynamics mask zeros object features of the learned
+delta network. Both retain the state integrator, domain parameters, critic and rewards.
+The default panel pairs 16 normal starts with 16 blocked starts. Strict outcomes include
+the native quality checks and a 100-sample terminal test. Forecast errors on the motor
+bank describe training trajectories. These diagnostics do not authorize hardware use.

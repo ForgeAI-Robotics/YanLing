@@ -117,6 +117,7 @@ def publish_diagnostic(run, evidence):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("video", type=Path)
+    parser.add_argument("--results", type=Path, default=ROOT / "results")
     parser.add_argument(
         "--reference", type=Path, help="Verified reconstruction cache for exactly this footage"
     )
@@ -133,7 +134,7 @@ def main(argv=None):
 
         source = args.reference.resolve(strict=True)
         evidence = check_video(video, source)
-        run, status = execute(source, ROOT / "results", 1, 42, "search")
+        run, status = execute(source, args.results.resolve(), 1, 42, "search")
         if status != "kinematic_review":
             raise ValueError(f"Incomplete review in {run}")
     else:
@@ -143,6 +144,7 @@ def main(argv=None):
             "Push the chair under the desk",
             routes=["search"],
             input_video=video,
+            results=args.results.resolve(),
             gpu=str(args.gpu),
             stop_after="simulation",
         )

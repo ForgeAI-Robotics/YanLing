@@ -149,3 +149,12 @@ These diagnostics do not grant training approval.
    director-proposed mobile trajectory remains an estimate. The current
    training gate requires additional asset verification for an external
    object. A constrained robot replay alone cannot establish motor success.
+
+### Paired recording controls
+
+Run `python -m Video2Sim.reference.controls /absolute/path/to/results/result.json`
+after a recorded fit with an unchanged source clock. The command checks both
+O6 hands for preservation during support fitting and writes geometry and balance
+measurements to the sibling `intermediate/controls.json`. It compares the final
+fit against its pre-support candidate and against the same final fit with
+the original aligned finger coordinates. The scene trajectory is prescribed.

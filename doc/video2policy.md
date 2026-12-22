@@ -148,3 +148,8 @@ publish a paired bank, approve training or qualify hardware.
 
 For fixed-layout augmentation and preflight on a free rigid object, see
 [Contact-driven motor recovery](fixed-layout.md).
+
+Use `--results /absolute/output/root` to isolate a pilot. For a cached fit,
+supply the exact video used in pose estimation. If Text2Video transcoded a
+supplied video, use the original in the run's inputs directory when its hash
+matches the source record. A transcoded preview has a different identity.
