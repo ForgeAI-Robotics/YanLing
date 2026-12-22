@@ -31,14 +31,9 @@ def registration_anchor(weights):
     raise ValueError("No visible shoulder or hip pair to register the partial view")
 
 
-def observe_prefix(video, output, perception_config):
-    """Run in the installed perception environment, before the animation worker."""
-    from Video2Sim.perception.body import observe
-    from Video2Sim.perception.human import joints_z_up
-
+def prepare_clip(video, output):
     video = Path(video).resolve(strict=True)
     output.mkdir(parents=True, exist_ok=False)
-    config = json.loads(Path(perception_config).read_text())
     # GVHMR expects 30 Hz. Rebase PTS and resample before inference (also for VFR).
     clip = output / "clip.mp4"
     subprocess.run(
@@ -63,6 +58,16 @@ def observe_prefix(video, output, perception_config):
         check=True,
     )
     os.environ["YOLO_CONFIG_DIR"] = str(output / "detector")
+    return clip
+
+
+def observe_prefix(video, output, perception_config):
+    """Run in the installed perception environment, before the animation worker."""
+    from Video2Sim.perception.body import observe
+    from Video2Sim.perception.human import joints_z_up
+
+    config = json.loads(Path(perception_config).read_text())
+    clip = prepare_clip(video, output)
     pose, image, _ = observe(
         clip,
         ROOT / config["models"]["body"],

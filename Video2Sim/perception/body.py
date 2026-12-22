@@ -3,17 +3,13 @@
 import numpy as np
 
 
-def observe(video, checkpoint, output, static_camera=False):
+def image_tracks(video, output):
+    """Extract image observations independently of 3D camera estimation."""
     import torch
-    from hmr4d.model.gvhmr.pipeline.gvhmr_pipeline import Pipeline
-    from hmr4d.utils.geo.hmr_cam import estimate_K, get_bbx_xys_from_xyxy, normalize_kp2d
-    from hmr4d.utils.geo_transform import compute_cam_angvel
-    from hmr4d.utils.preproc import Extractor, SimpleVO, Tracker, VitPoseExtractor
-    from hmr4d.utils.video_io_utils import get_video_lwh
-    from omegaconf import OmegaConf
+    from hmr4d.utils.geo.hmr_cam import get_bbx_xys_from_xyxy
+    from hmr4d.utils.preproc import Tracker, VitPoseExtractor
 
     output.mkdir(parents=True, exist_ok=True)
-    n, width, height = get_video_lwh(str(video))
     detector = Tracker()
     boxes = get_bbx_xys_from_xyxy(detector.get_one_track(str(video)).float(), base_enlarge=1.2)
     del detector
@@ -22,6 +18,20 @@ def observe(video, checkpoint, output, static_camera=False):
     keypoints = detector.extract(str(video), boxes)
     del detector
     torch.save(keypoints.cpu(), output / "image_joints.pt")
+    return boxes, keypoints
+
+
+def observe(video, checkpoint, output, static_camera=False):
+    import torch
+    from hmr4d.model.gvhmr.pipeline.gvhmr_pipeline import Pipeline
+    from hmr4d.utils.geo.hmr_cam import estimate_K, normalize_kp2d
+    from hmr4d.utils.geo_transform import compute_cam_angvel
+    from hmr4d.utils.preproc import Extractor, SimpleVO
+    from hmr4d.utils.video_io_utils import get_video_lwh
+    from omegaconf import OmegaConf
+
+    n, width, height = get_video_lwh(str(video))
+    boxes, keypoints = image_tracks(video, output)
     encoder = Extractor()
     features = encoder.extract_video_features(str(video), boxes)
     del encoder

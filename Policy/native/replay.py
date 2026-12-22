@@ -88,7 +88,10 @@ class ScalarReplay:
         return m, q, rng, info
 
     @torch.inference_mode()
-    def episode(self, case, fault, seed):
+    def episode(self, case, fault, seed, sensing="live"):
+        from .sensor import ObjectStream
+
+        stream = ObjectStream(sensing)
         m, q, rng, info = self.scenario(case, fault, seed)
         bank = self.bank
         history = torch.zeros(10, 1, 93)
@@ -138,6 +141,7 @@ class ScalarReplay:
                     x[:, 39:42] += torch.tensor(rng.normal(size=3) * 0.002)
                     if self.task == "pedal":
                         x[:, 128:130] += torch.tensor(rng.normal(size=2) * 0.002)
+                    stream.apply(x, i)
                     prev, last, history, pre, mem = self.student(
                         x, last, history, torch.tensor([i == 0]), prev, pre, mem
                     )
@@ -195,7 +199,7 @@ class ScalarReplay:
             unsafe,
             metrics.desk_error(d) if self.task == "chair" else None,
         )
-        if self.task == "pedal":
+        if self.task in ("pedal", "jug"):
             feet = np.asarray(bodies)[-100:, 5:7]
             axes = np.asarray(tilt)[-100:]
             checks = {
@@ -207,6 +211,7 @@ class ScalarReplay:
                 "torso": axes[:, 1].min() > np.cos(np.deg2rad(12)),
             }
             r["terminal_veto"] = [k for k, ok in checks.items() if not ok]
+        if self.task == "pedal":
             r["lid_peak_rad"] = float(np.asarray(poses)[:, 58].max())
             r["detached"] = not held[-1]
         if fault:

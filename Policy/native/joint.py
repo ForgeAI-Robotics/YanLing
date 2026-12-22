@@ -94,7 +94,7 @@ class JointTraining:
             s.count[mask] = 0
 
     @torch.no_grad()
-    def collect(self):
+    def collect(self, sampler=None):
         s, b = self.sim, self.bank
         p = s.p
         p.random.env.time = self.t * 0.02
@@ -118,6 +118,7 @@ class JointTraining:
                 self.prev,
                 self.pre,
                 self.withdraw,
+                sampler=sampler,
             )
             u[:, :29] += torch.randn_like(last) * 0.002
             u = u.clamp(b.lo, b.hi)
@@ -146,6 +147,10 @@ class JointTraining:
         )
         if self.course:
             done = self.course.observe(y, done)
+        if sampler is not None:
+            if not valid.all():
+                raise ValueError("Invalid on-policy transition")
+            sampler.record(self, x, y, u, pre, done)
         for key, a in {
             "x": x,
             "y": y,
@@ -224,6 +229,29 @@ class JointTraining:
         learn(loss, self.wopt, 1.0)
         return loss.detach()
 
+    def step_reward(self, x, u, prev, ref, label, t, fault, drift):
+        b = self.bank
+        err = self.world.error(x, b.x[label, t])
+        r = sum(torch.exp(-z.square().mean(1)) for z in (err[:, :70], err[:, 70:114], err[:, 114:]))
+        r += torch.exp(-100 * (u - ref).square().mean(1)) - 0.2 * (u - prev).square().mean(1)
+        if self.student is not None:
+            # Keep the student near the paired motor solution as the world changes.
+            tilt = x[:, 4:6].square().sum(1)
+            rate = x[:, 42:71].abs().amax(1)
+            r = (
+                r
+                - (self.course.anchor if self.course else 150) * drift
+                - 10 * (tilt - 0.08).relu()
+                - 0.05 * (rate - 7).relu().clamp(max=8)
+            )
+        if self.args.robust:
+            r = r + adaptation.objective(b, x, b.x[label, t], u, prev, t, fault)
+        if self.args.full_course:
+            v = x[:, 42:71].abs()
+            r = r - 0.12 * (v - 5.8).relu().clamp(max=5).topk(3, 1).values.mean(1)
+            r = r - 0.4 * (u[:, :29] - prev[:, :29]).abs().amax(1).sub(0.12).relu()
+        return r
+
     def imagine(self):
         b = self.bank
         times, e = self.sample(1, 10)
@@ -244,6 +272,7 @@ class JointTraining:
             label = 2 * layout + self.sim.fault[e].long()
             ref = b.u[label, t]
             vs.append(torch.cat((x, ref), 1))
+            drift = None
             if self.student is not None:
                 u, last, h, pre, branch = self.student.act(x, last, h, t == 0, prev, pre, branch)
                 target = torch.cat((pre, u[:, 29:]), 1).detach()
@@ -253,27 +282,7 @@ class JointTraining:
                 u, last, h, pre = self.act(x, clip, t, last, h, t == 0, prev, pre, False)
             x = self.world(x, (u - b.off) / b.scale, self.domain[e])
             t = t + 1
-            err = self.world.error(x, b.x[label, t])
-            r = sum(
-                torch.exp(-z.square().mean(1)) for z in (err[:, :70], err[:, 70:114], err[:, 114:])
-            )
-            r += torch.exp(-100 * (u - ref).square().mean(1)) - 0.2 * (u - prev).square().mean(1)
-            if self.student is not None:
-                # Keep the student near the paired motor solution as the world changes.
-                tilt = x[:, 4:6].square().sum(1)
-                rate = x[:, 42:71].abs().amax(1)
-                r = (
-                    r
-                    - (self.course.anchor if self.course else 150) * drift
-                    - 10 * (tilt - 0.08).relu()
-                    - 0.05 * (rate - 7).relu().clamp(max=8)
-                )
-            if self.args.robust:
-                r = r + adaptation.objective(b, x, b.x[label, t], u, prev, t, self.sim.fault[e])
-            if self.args.full_course:
-                v = x[:, 42:71].abs()
-                r = r - 0.12 * (v - 5.8).relu().clamp(max=5).topk(3, 1).values.mean(1)
-                r = r - 0.4 * (u[:, :29] - prev[:, :29]).abs().amax(1).sub(0.12).relu()
+            r = self.step_reward(x, u, prev, ref, label, t, self.sim.fault[e], drift)
             rews.append(r)
             deaths.append(
                 torch.sigmoid((0.27 - x[:, 2]) * 45 + (x[:, 4:6].square().sum(1) - 0.2).relu() * 60)

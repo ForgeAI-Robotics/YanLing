@@ -100,3 +100,38 @@ delta network. Both retain the state integrator, domain parameters, critic and r
 The default panel pairs 16 normal starts with 16 blocked starts. Strict outcomes include
 the native quality checks and a 100-sample terminal test. Forecast errors on the motor
 bank describe training trajectories. These diagnostics do not authorize hardware use.
+
+### Compare residual optimizers at equal simulator budgets
+
+Use an independently verified motor bank and matching scene for each task. Run both
+commands with the same seed, then repeat for each desired seed. Record the first
+path printed by each training command as WORK for the corresponding panel.
+
+```bash
+python -m Policy.native.study "$BANK" "$XML" --task pedal --seed 42 --algorithm world
+python -m Policy.native.study "$BANK" "$XML" --task pedal --seed 42 --algorithm ppo
+python -m Policy.native.panel "$WORK" "$BANK" "$XML" --choice initial
+python -m Policy.native.panel "$WORK" "$BANK" "$XML" --sensing live delay hold bias
+```
+
+The Linux CPU panel pairs 16 nominal trials with 16 faults per sensing mode.
+Use trusted checkpoints. For jug, select the jug bank and XML, pass
+`--task jug` during training and use live sensing. The pedal stress tests delay
+the measured object state by ten ticks, repeat tick 74 for ticks 75 through 124,
+or add 3 cm along world X. Proprioception and physics continue normally.
+
+The default world learner prefills its buffer and updates the policy through
+32-step predictions. The internal PPO comparator samples Gaussian residuals
+before bounding them and trains directly on simulated transitions, including
+the initial collection period. Both consume 85,248 transitions on pedal or
+101,248 on jug. Compute time and optimizer step counts differ. Report contact
+milestones, strict completion and fault recovery separately. A fitted prior
+already supplies task-specific commands and response logic.
+
+### Check visibility separately from reconstruction
+
+In the installed perception environment run
+`python -m Video2Sim.evaluation.visibility clip.mp4`. The audit samples at 30 Hz,
+tracks one person and counts confident in-frame ViTPose detections for both
+wrists, both ankles and all twelve limb landmarks. Camera motion estimation
+and 3D fitting are independent downstream checks.

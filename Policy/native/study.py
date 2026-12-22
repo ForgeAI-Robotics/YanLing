@@ -1,4 +1,4 @@
-"""Matched fixed-budget pedal training and independent closed-loop replay."""
+"""Matched fixed-budget interaction training and independent closed-loop replay."""
 
 import argparse
 import json
@@ -23,13 +23,19 @@ def train(args, work):
     start = time.monotonic()
     loop = Runtime(args, work)
     torch.save({"actor": loop.actor.state_dict(), "updates": 0}, work / "initial.pt")
-    loop.run()
+    if args.algorithm == "ppo":
+        from .ppo import optimize
+
+        optimizer_steps = optimize(loop)
+    else:
+        loop.run()
+        optimizer_steps = loop.updates
     torch.cuda.synchronize()
     if loop.updates != args.updates:
         raise RuntimeError("Incomplete fixed-budget run")
     stats = {
         "seconds": time.monotonic() - start,
-        "updates": loop.updates,
+        "updates": optimizer_steps,
         "transitions": loop.it * args.count,
         "peak_bytes": torch.cuda.max_memory_allocated(),
     }
@@ -44,8 +50,8 @@ def evaluate(args):
     torch.set_num_threads(1)
     work = args.evaluate
     cfg = json.loads((work / "config.json").read_text())
-    if cfg["task"] != "pedal":
-        raise ValueError("Expected a pedal study")
+    if cfg["task"] not in ("pedal", "jug"):
+        raise ValueError("Expected a pedal or jug study")
     checkpoint = work / (args.choice + ".pt")
     digest = sha256(checkpoint)
     if args.choice == "latest" and not (work / "training.json").is_file():
@@ -73,6 +79,8 @@ def main():
     p.add_argument("xml", type=Path)
     p.add_argument("--results", type=Path, default=Path("results"))
     p.add_argument("--seed", type=int, default=42)
+    p.add_argument("--task", choices=["pedal", "jug"], default="pedal")
+    p.add_argument("--algorithm", choices=["world", "ppo"], default="world")
     p.add_argument("--updates", type=int, default=100)
     p.add_argument("--blind-actor", action="store_true")
     p.add_argument("--blind-dynamics", action="store_true")
@@ -93,12 +101,15 @@ def main():
         return evaluate(args)
     if args.updates < 1:
         p.error("Expected positive actor update count")
-    args.task, args.mode = "pedal", "fixed"
+    if args.algorithm == "ppo" and (args.updates != 100 or args.blind_dynamics):
+        p.error("PPO matches the default transition budget and uses no dynamics network")
+    args.mode = "fixed"
     args.count, args.batch = 128, 64
     args.steps = 39 + (5 * args.updates + 1) // 2
     args.warm_start, args.jug_recovery = None, False
-    _, run = pipeline_run(args.results, "Press the pedal and release paper", "pedal-study")
-    work = run / "policy/native-pedal/intermediate/fixed"
+    prompt = "Press the pedal and release paper" if args.task == "pedal" else "Lift the jug"
+    _, run = pipeline_run(args.results, prompt, args.task + "-study")
+    work = run / f"policy/native-{args.task}/intermediate/fixed"
     work.mkdir(parents=True)
     print(work, flush=True)
     manifest = run / "run.json"

@@ -257,7 +257,7 @@ class Student(nn.Module):
             blend.float(),
         )
 
-    def act(self, x, last, h, first, prev, pre, mem, sensed=None):
+    def act(self, x, last, h, first, prev, pre, mem, sensed=None, sampler=None):
         state = x[:, :71].clone()
         state[:, :3] = 0
         state[:, 36:39] = 0
@@ -270,7 +270,11 @@ class Student(nn.Module):
         goal, hand, rate, blend = self.intent(mem.detach())
         raw, body, h = self.base(state, last, h, first, goal)
         target = torch.cat((body, hand), 1)
-        cmd = target + 0.07 * torch.tanh(self.actor(torch.cat((z, target), 1)))
+        features = torch.cat((z, target), 1)
+        logits = self.actor(features)
+        if sampler is not None:
+            logits = sampler(features, logits)
+        cmd = target + 0.07 * torch.tanh(logits)
         inner = torch.where(first[:, None], cmd[:, :29], cmd[:, :29].clamp(pre - rate, pre + rate))
         u = inner
         if self.task == "pedal":

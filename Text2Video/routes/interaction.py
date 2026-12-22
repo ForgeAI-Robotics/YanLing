@@ -9,7 +9,9 @@ from pathlib import Path
 from ..settings import ROOT
 
 
-def generate(output, registry_path, plan_only=False, input_video=None, perception_config=None, gpu=None):
+def generate(
+    output, registry_path, plan_only=False, input_video=None, perception_config=None, gpu=None
+):
     env = dict(
         os.environ,
         YANLING_RUN_REGISTRY=str(registry_path.resolve()),
@@ -33,13 +35,23 @@ def generate(output, registry_path, plan_only=False, input_video=None, perceptio
         folder = output / "video_condition"
         if gpu is not None:
             env["CUDA_VISIBLE_DEVICES"] = str(gpu)
+        env.setdefault("WHOLEBODY_CHECKPOINTS", str(ROOT / "checkpoints/video-to-sim/runtime"))
         perception_python = os.environ.get("WHOLEBODY_PYTHON", sys.executable)
         with (output / "video_condition.log").open("w") as log:
             subprocess.run(
-                [perception_python, "-m", "Text2Video.interaction.video_condition",
-                 str(Path(input_video).resolve(strict=True)), str(folder),
-                 str(perception_config or ROOT / "config/video2sim.json")],
-                env=env, cwd=ROOT, stdout=log, stderr=subprocess.STDOUT, check=True,
+                [
+                    perception_python,
+                    "-m",
+                    "Text2Video.interaction.video_condition",
+                    str(Path(input_video).resolve(strict=True)),
+                    str(folder),
+                    str(perception_config or ROOT / "config/video2sim.json"),
+                ],
+                env=env,
+                cwd=ROOT,
+                stdout=log,
+                stderr=subprocess.STDOUT,
+                check=True,
             )
         evidence = folder / "landmarks.npz"
         command.extend(["--video-condition", str(evidence)])
@@ -58,8 +70,14 @@ def generate(output, registry_path, plan_only=False, input_video=None, perceptio
     media = files / result["video"] if result["accepted"] else None
     detail = (files / result["hand_detail"]).relative_to(output) if media else None
     return media, {
-        **({"video_condition": json.loads((evidence.parent / "source.json").read_text()),
-            "video_fit": result.get("video_fit")} if input_video is not None else {}),
+        **(
+            {
+                "video_condition": json.loads((evidence.parent / "source.json").read_text()),
+                "video_fit": result.get("video_fit"),
+            }
+            if input_video is not None
+            else {}
+        ),
         "engine_report": str(result_path.relative_to(output)),
         "hand_detail": str(detail) if detail else None,
         "interaction_validation": result.get("interaction_validation"),

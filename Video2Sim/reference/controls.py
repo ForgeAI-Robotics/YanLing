@@ -10,7 +10,7 @@ import numpy as np
 from Text2Video.artifacts import sha256
 
 from ..contracts import write_json
-from ..retargeting.balance import audit
+from ..retargeting.balance import audit, balance_trace
 from .audit import geometry
 from .fit import contact_events
 
@@ -39,12 +39,28 @@ def compare(out):
     np.testing.assert_array_equal(before[:, fingers], after[:, fingers])
     arms_only = after.copy()
     arms_only[:, fingers] = source[:, fingers]
+    initial = after.copy()
+    if model.body("pelvis").jntadr[0] != 0 or model.jnt_qposadr[52] != 58:
+        raise ValueError("Expected G1/O6 first with 58 configuration channels")
+    initial[:, :58] = source[:, :58]
     rows = {}
-    for name, poses in [("source_digits", arms_only), ("before_support", before), ("full", after)]:
+    for name, poses in [
+        ("source_robot", initial),
+        ("source_digits", arms_only),
+        ("before_support", before),
+        ("full", after),
+    ]:
         checks, metrics = geometry(model, poses, before, human, profile)
         # Finger preservation only applies to the support optimizer.
         checks.pop("o6_unchanged")
+        feet = balance_trace(model, poses, t, events)[3]
+        planted = (np.abs(feet[..., 2]) <= 0.006).sum(axis=2) >= 3
+        active = planted[1:] & planted[:-1]
+        velocity = np.diff(feet[..., :2].mean(axis=2), axis=0) / np.diff(t)[:, None, None]
+        speed = np.linalg.norm(velocity, axis=-1)[active]
         rows[name] = {
+            "floor_intervals": len(speed),
+            "mean_floor_speed_mm_s": float(speed.mean() * 1000) if len(speed) else None,
             "checks": checks,
             "geometry": metrics,
             "balance": audit(model, poses, t, events),
