@@ -56,6 +56,8 @@ figcaption{font-size:clamp(17px,1.42vw,24px);letter-spacing:-.035em;font-weight:
 .note a,.steps a{white-space:nowrap}
 .note svg,.steps svg{vertical-align:-.12em}
 .note a:hover,.steps a:hover,.hardware a:hover,footer details a:hover{text-decoration:underline}
+.glassPanel{border:1px solid rgba(255,255,255,.78);background:linear-gradient(145deg,rgba(255,255,255,.72),rgba(247,245,255,.48));box-shadow:0 16px 38px rgba(62,43,117,.08),inset 0 1px 0 rgba(255,255,255,.75);backdrop-filter:blur(16px) saturate(118%);-webkit-backdrop-filter:blur(16px) saturate(118%)}
+.glassPanel video{box-shadow:0 8px 22px rgba(37,25,76,.09)}
 .method{background:var(--tint)}
 .steps,.hardware{display:grid;gap:7%;align-items:center}
 .steps{grid-template-columns:38% 55%;margin-top:44px}
@@ -204,11 +206,27 @@ output{font-weight:750;color:var(--purple);font-variant-numeric:tabular-nums}
 .realGrid>div:last-child video{aspect-ratio:320/568}
 .realGrid h3{font-size:23px;margin-top:18px}
 .realGrid p{color:var(--muted);font-size:15px;margin-top:10px}
+.realShowcase{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(320px,.9fr);gap:clamp(24px,4vw,64px);align-items:start;margin-top:34px}
+.realTasks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.realShowcase figure{min-width:0;border-radius:20px;padding:9px}
+.realShowcase figcaption{font-size:15px;line-height:1.35;margin:11px 4px 3px;font-weight:760}
+.realPortrait{aspect-ratio:9/16!important;border-radius:14px;object-fit:cover}
+.realPortrait.landscapeSource{object-fit:contain;background:#e9e6f4}
+.recognition{padding:12px!important;align-self:center}
+.recognition video{aspect-ratio:16/9;border-radius:14px;object-fit:contain;background:#eceaf6}
+.recognition p{color:var(--muted);font-size:14px;line-height:1.55;margin:7px 4px 4px}
+.note,.summaryScores{background:rgba(255,255,255,.42);border-color:rgba(222,220,232,.74);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.choices button{background:rgba(255,255,255,.58);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
 @media(min-width:801px){
 #transfer .widepair,#transfer .ends,#transfer #motionNote,.viewerBar{max-width:1024px;margin-inline:auto}
 #transfer>p:not(.eyebrow),#transfer>h2,#transfer>.eyebrow{max-width:1024px;margin-inline:auto}
 }
 @media(max-width:800px){
+.realShowcase{grid-template-columns:1fr;gap:28px}
+.realTasks{gap:10px}
+.realShowcase figure{border-radius:15px;padding:7px}
+.realShowcase figcaption{font-size:13px;margin:8px 2px 2px}
+.recognition{align-self:stretch}
 .realGrid{grid-template-columns:100%;gap:32px}
 .realGrid>div:last-child{display:grid;grid-template-columns:44% 1fr;grid-template-rows:auto 1fr;gap:0 16px}
 .realGrid>div:last-child video{grid-row:1/3}

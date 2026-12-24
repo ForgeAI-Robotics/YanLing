@@ -15,8 +15,8 @@
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="yanling.svg" type="image/svg+xml">
   <link rel="preload" as="font" href="media/Manrope.ttf" crossorigin>
-  <link rel="stylesheet" href="style.css?v=27">
-  <script src="measurements.js?v=27" defer></script><script src="site.js?v=27" defer></script>
+  <link rel="stylesheet" href="style.css?v=28">
+  <script src="measurements.js?v=28" defer></script><script src="site.js?v=28" defer></script>
 </head>
 <body id="top">
   <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -79,6 +79,19 @@
       <div class="note">Isaac Sim 4.5 · The first three clips show retargeted references. The door handoff comes from a separate simulation recording at 2× speed. These replays show timing and pose. <a href="https://github.com/ForgeAI-Robotics/YanLing/blob/main/doc/gallery.md">Replay details <svg><use href="#arrow"/></svg></a></div>
     </section>
 
+<section class="section wrap study" id="hardware">
+<p class="eyebrow">01 / On the real G1</p><h2>Real robot execution first</h2>
+<p>Physical G1 recordings lead the story. The recognition view beside them shows how a pedal-bin interaction is interpreted before it reaches the robot.</p>
+<div class="realShowcase">
+  <div class="realTasks">
+    <figure class="glassPanel"><video class="auto realPortrait landscapeSource" controls muted playsinline loop preload="none" poster="media/hardware.webp" src="media/hardware.mp4" aria-label="Real G1 pedal-bin execution with full-body, side and head views"></video><figcaption>Pedal bin · real G1</figcaption></figure>
+    <figure class="glassPanel"><video class="auto realPortrait" controls muted playsinline loop preload="none" poster="media/open-bridge.webp" src="media/open-bridge.mp4" aria-label="Real G1 opening a refrigerator in the real environment"></video><figcaption>Refrigerator · opening sequence</figcaption></figure>
+    <figure class="glassPanel"><video class="auto realPortrait" controls muted playsinline loop preload="none" poster="media/fridgeReal.webp" src="media/fridgeReal.mp4" aria-label="Real G1 refrigerator interaction in the field"></video><figcaption>Refrigerator · field view</figcaption></figure>
+  </div>
+  <figure class="glassPanel recognition"><video class="auto" controls muted playsinline loop preload="none" poster="media/track-drop.webp" src="media/track-drop.mp4" aria-label="Pedal-bin recognition view with human video, body tracking and G1 scene"></video><figcaption>Pedal bin · recognition and scene transfer</figcaption><p>Human reference, contact tracking and the simulated G1 remain visible in one synchronized view.</p></figure>
+</div>
+</section>
+
 <section class="method" id="method">
       <div class="wrap section">
         <p class="eyebrow">Method</p><h2>From an instruction to a policy</h2>
@@ -110,7 +123,7 @@
       </div>
     </section>
 
-<section class="wrap section study" id="transfer"><p class="eyebrow">01 / Motion transfer</p><h2>From humans to humanoids</h2><p>Compare the timing of a reach, a step or a grasp. Each pair shares one playback clock.</p>
+<section class="wrap section study" id="transfer"><p class="eyebrow">02 / Motion transfer</p><h2>From humans to humanoids</h2><p>Compare the timing of a reach, a step or a grasp. Each pair shares one playback clock.</p>
 <div class="viewerBar"><div class="choices" data-group="pairs">
 <button type="button" aria-pressed="true">Lift a bag</button>
 <button type="button" aria-pressed="false">Step on a pedal</button>
@@ -122,9 +135,9 @@
 <div class="ends"><strong id="originLabel">Human video</strong><span id="targetLabel">G1 + O6 · Guided replay</span></div>
 <p id="motionNote" aria-live="polite">The smaller bag stands 25 cm tall including its handles. G1 reaches lower to close its fingers before lifting.</p>
 </section>
-<section class="tinted"><div class="wrap section study"><p class="eyebrow">02 / Physical interaction</p><h2>Hold on or let go?</h2><p>During guided replay, the hand must keep contact with a moving handle but separate from a spring-loaded button. The curves track the simulated objects as the video plays.</p><div class="twins"><div class="trace" data-name="bag" data-unit="cm"><video class="auto" controls muted playsinline loop preload="none" poster="media/small-handle.webp" src="media/small-handle.mp4" aria-label="Handle grasp · bag lift"></video><div class="ends"><strong>Handle grasp · bag lift</strong><output></output></div><canvas width="900" height="140" aria-label="Handle grasp · bag lift over time"></canvas></div><div class="trace" data-name="panel" data-unit="mm"><video class="auto" controls muted playsinline loop preload="none" poster="media/panel.webp" src="media/panel.mp4" aria-label="Index press · button travel"></video><div class="ends"><strong>Index press · button travel</strong><output></output></div><canvas width="900" height="140" aria-label="Index press · button travel over time"></canvas></div></div></div></section>
+<section class="tinted"><div class="wrap section study"><p class="eyebrow">03 / Physical interaction</p><h2>Hold on or let go?</h2><p>During guided replay, the hand must keep contact with a moving handle but separate from a spring-loaded button. The curves track the simulated objects as the video plays.</p><div class="twins"><div class="trace" data-name="bag" data-unit="cm"><video class="auto" controls muted playsinline loop preload="none" poster="media/small-handle.webp" src="media/small-handle.mp4" aria-label="Handle grasp · bag lift"></video><div class="ends"><strong>Handle grasp · bag lift</strong><output></output></div><canvas width="900" height="140" aria-label="Handle grasp · bag lift over time"></canvas></div><div class="trace" data-name="panel" data-unit="mm"><video class="auto" controls muted playsinline loop preload="none" poster="media/panel.webp" src="media/panel.mp4" aria-label="Index press · button travel"></video><div class="ends"><strong>Index press · button travel</strong><output></output></div><canvas width="900" height="140" aria-label="Index press · button travel over time"></canvas></div></div></div></section>
 <section class="section wrap study" id="layouts">
-<p class="eyebrow">03 / Data augmentation</p><h2>One demonstration, many layouts</h2>
+<p class="eyebrow">04 / Data augmentation</p><h2>One demonstration, many layouts</h2>
 <p id="layoutIntro">A single bag lift becomes three motor demonstrations. As the handle moves lower, G1 must bend farther before it closes its fingers.</p>
 <div class="choices" data-group="variations">
 <button aria-pressed="true">Bag height</button><button aria-pressed="false">Panel 01–04</button><button aria-pressed="false">Panel 05–08</button><button aria-pressed="false">Panel 09–12</button>
@@ -133,17 +146,9 @@
 <video class="auto" id="variants" controls muted playsinline loop preload="none" poster="media/sizes.webp" src="media/sizes.mp4" aria-label="Three bag heights with synchronized close-ups"></video>
 <div class="ends"><span id="legend">Total height including handles · independent motor replays</span><a href="panel-layouts.csv" download>Panel offsets ↓</a></div>
 </section>
-<section class="tinted" id="policy"><div class="section wrap study"><p class="eyebrow">04 / Object-conditioned policies</p><h2>Where should the hand go?</h2><p>Choose a floor to replay a closed-loop simulation. The controller receives the button position relative to the pelvis and the robot’s own state. It never receives the floor number.</p>
+<section class="tinted" id="policy"><div class="section wrap study"><p class="eyebrow">05 / Object-conditioned policies</p><h2>Where should the hand go?</h2><p>Choose a floor to replay a closed-loop simulation. The controller receives the button position relative to the pelvis and the robot’s own state. It never receives the floor number.</p>
 <div class="floors"><div class="choices" data-group="floor"><button type="button" aria-pressed="true">B1</button><button type="button" aria-pressed="false">6</button><button type="button" aria-pressed="false">9</button><button type="button" aria-pressed="false">16</button></div><video class="auto" controls muted playsinline loop preload="none" poster="media/floor_B1.webp" src="media/floor_B1.mp4" aria-label="Elevator · B1"></video></div>
 <div class="summaryScores"><div><strong>27 / 31</strong> Bag lift</div><div><strong>55 / 63</strong> Button press</div><p>Closed-loop simulation checks across targets, shifts, measurement biases and layouts. These development runs include training conditions.</p></div></div></section>
-<section class="section wrap study" id="hardware">
-<p class="eyebrow">05 / Hardware</p><h2>On the real G1</h2>
-<div class="realGrid"><div>
-<video class="auto" controls muted playsinline loop preload="none" poster="media/hardware.webp" src="media/hardware.mp4" aria-label="Three views of a tethered G1 using a pedal bin"></video>
-<h3>One step, three views</h3><p>An earlier controller issued the release command at 4.09 s. A timeout triggered recovery on the return.</p>
-<a href="https://github.com/ForgeAI-Robotics/YanLing/blob/main/doc/gallery.md#g1-hardware">Trial timeline ↗</a></div>
-<div><video class="auto" controls muted playsinline loop preload="none" poster="media/open-bridge.webp" src="media/open-bridge.mp4" aria-label="G1 opening a refrigerator in the real environment"></video>
-<h3>Open a refrigerator</h3><p>A real-environment G1 recording shows the refrigerator opening sequence. This hardware clip is separate from the Isaac Sim gallery replay.</p></div></div></section>
   </main>
   <footer><div class="wrap">
     <a class="brand" href="#top"><img src="yanling.svg" alt="" width="34" height="26">YanLing</a>

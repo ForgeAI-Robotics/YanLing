@@ -78,7 +78,7 @@ watch.addEventListener('click', event => {
   event.preventDefault();
   dialog.showModal();
   refresh();
-  document.querySelector('.hardware video').pause();
+  document.querySelector('#hardware video')?.pause();
   if (!film.src) film.src = watch.href;
   film.play().catch(() => {});
 });
