@@ -164,7 +164,7 @@ choose('variations',(i,label)=>{
 });
 const transfers=[
  ['mini','Guided replay',document.querySelector('#motionNote').textContent],
- ['drop','Kinematic reference','Compare the step and the reach as the lid opens. The object follows a prescribed trajectory in this reference.'],
+ ['drop','Kinematic reference','Watch the foot press the pedal as the hand reaches over the bin. The lid follows its prescribed path in this motion reference.'],
  ['panel','Guided replay','The target is the fifth floor. The simulated spring returns the button after the fingertip withdraws.'],
  ['camera','Guided replay','At half speed, compare the source animation, G1 and the O6 hand from left to right. The left hand lifts the camera 5.6 cm and sets it back on the table before letting go.']
 ];
@@ -173,8 +173,9 @@ let pairIndex=0;
 function showPair(resume){
  const [key,kind,note]=transfers[pairIndex];
  const animated=key==='camera';
- const on=poseLayer.checked&&!animated;
- poseLayer.closest('label').hidden=animated;
+ const hasOverlay=key==='mini'||key==='panel';
+ const on=poseLayer.checked&&hasOverlay;
+ poseLayer.closest('label').hidden=!hasOverlay;
  const viewer=document.querySelector('.widepair');
  viewer.classList.toggle('active',on);
  viewer.classList.toggle('animated',animated);
