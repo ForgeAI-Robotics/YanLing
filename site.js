@@ -239,3 +239,26 @@ for(const group of new Set([...document.querySelectorAll('video[data-sync-group]
     });
   }
 }
+
+// Keep the vertical execution record visually aligned with the horizontal pair
+// on wide screens. On small screens it returns to its natural portrait size.
+const statePairVideo=document.querySelector('.statePair video');
+const independentRecordVideo=document.querySelector('.independentCard video');
+function alignRealPolicyCards(){
+  if(!statePairVideo||!independentRecordVideo)return;
+  if(window.innerWidth<=800){
+    independentRecordVideo.style.height='';
+    independentRecordVideo.style.width='';
+    return;
+  }
+  const height=statePairVideo.getBoundingClientRect().height;
+  if(height>0){
+    independentRecordVideo.style.height=height+'px';
+    independentRecordVideo.style.width='auto';
+  }
+}
+window.addEventListener('resize',alignRealPolicyCards);
+statePairVideo?.addEventListener('loadedmetadata',alignRealPolicyCards);
+independentRecordVideo?.addEventListener('loadedmetadata',alignRealPolicyCards);
+window.addEventListener('load',alignRealPolicyCards);
+alignRealPolicyCards();
