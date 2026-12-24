@@ -1,7 +1,7 @@
 <div align="center">
   <img src="assets/yanling.svg" width="88" alt="YanLing"/>
   <h1>YanLing</h1>
-  <p><strong>Learning Contact-Rich Humanoid Skills from One Sentence or Few Demonstrations</strong></p>
+  <p><strong>Contact-Centric Humanoid Skill Learning from Language and Human Demonstrations</strong></p>
   <p>
     <a href="https://robot-forge.com/"><img src="https://img.shields.io/badge/ForgeAI-Robotics-6946A6?style=flat-square" alt="ForgeAI Robotics"/></a>
     <a href="doc/README.md"><img src="https://img.shields.io/badge/Docs-Guide-24689B?style=flat-square" alt="Documentation"/></a>
