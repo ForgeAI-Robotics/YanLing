@@ -192,3 +192,50 @@ poseLayer.onchange=()=>{
  showPair(!paused);
  if(time>0)video.currentTime=time;
 };
+
+// Keep the two real-robot views on one clock. The phone recording is evidence only,
+// while the head camera is the policy observation stream.
+for(const group of new Set([...document.querySelectorAll('video[data-sync-group]')].map(v=>v.dataset.syncGroup))){
+  const clips=[...document.querySelectorAll('video[data-sync-group="'+group+'"]')];
+  let syncing=false;
+  const pausePeer=clip=>{if(!clip.paused){pausedByPage.add(clip);clip.pause()}};
+  const align=(source,force=false)=>{
+    if(syncing)return;
+    syncing=true;
+    for(const clip of clips){
+      if(clip===source)continue;
+      if(force||Math.abs(clip.currentTime-source.currentTime)>.08){
+        try{clip.currentTime=source.currentTime}catch(_){/* metadata may not be ready */}
+      }
+    }
+    syncing=false;
+  };
+  for(const clip of clips){
+    clip.addEventListener('play',()=>{
+      if(syncing)return;
+      syncing=true;
+      for(const peer of clips){
+        if(peer===clip)continue;
+        manualPause.delete(peer);
+        try{peer.currentTime=clip.currentTime}catch(_){/* metadata may not be ready */}
+        peer.play().catch(()=>{});
+      }
+      syncing=false;
+    });
+    clip.addEventListener('pause',()=>{
+      if(syncing)return;
+      syncing=true;for(const peer of clips)if(peer!==clip)pausePeer(peer);syncing=false;
+    });
+    clip.addEventListener('timeupdate',()=>align(clip));
+    clip.addEventListener('seeking',()=>align(clip,true));
+  }
+  const clock=document.querySelector('#realPolicyClock');
+  if(clock){
+    const master=clips[0];
+    master.addEventListener('timeupdate',()=>{
+      const seconds=Math.floor(master.currentTime);
+      const duration=master.duration?Math.floor(master.duration):0;
+      clock.textContent='Shared clock · 0:'+String(seconds).padStart(2,'0')+' / 0:'+String(duration).padStart(2,'0');
+    });
+  }
+}

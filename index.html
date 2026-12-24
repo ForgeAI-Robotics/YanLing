@@ -15,8 +15,8 @@
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="yanling.svg" type="image/svg+xml">
   <link rel="preload" as="font" href="media/Manrope.ttf" crossorigin>
-  <link rel="stylesheet" href="style.css?v=28">
-  <script src="measurements.js?v=28" defer></script><script src="site.js?v=28" defer></script>
+  <link rel="stylesheet" href="style.css?v=29">
+  <script src="measurements.js?v=29" defer></script><script src="site.js?v=29" defer></script>
 </head>
 <body id="top">
   <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -28,7 +28,7 @@
   <header>
     <nav class="wrap" aria-label="Main">
       <a class="brand" href="#top"><img src="yanling.svg" width="40" height="30" alt="">YanLing</a>
-      <a href="#method">Method</a><a class="extra" href="#layouts">Data</a><a href="#policy">Policy</a><a href="#hardware">Hardware</a>
+      <a href="#hardware">Real G1</a><a href="#method">Method</a><a class="extra" href="#layouts">Data</a><a href="#policy">Policy</a>
       <a class="repo" aria-label="GitHub repository" href="https://github.com/ForgeAI-Robotics/YanLing"><svg><use href="#github"/></svg><span>GitHub</span><svg class="diagonal"><use href="#arrow"/></svg></a>
     </nav>
   </header>
@@ -55,7 +55,7 @@
 
 <section class="section wrap study" id="hardware">
 <p class="eyebrow">01 / On the real G1</p><h2>Real robot execution first</h2>
-<p>Physical G1 recordings lead the story. The recognition view beside them shows how a pedal-bin interaction is interpreted before it reaches the robot.</p>
+<p>Physical Unitree G1 recordings lead the story. The cards separate external evidence from the robot’s own observation stream.</p>
 <div class="realShowcase realOnly">
   <div class="realTasks">
     <figure class="glassPanel"><video class="auto realPortrait" controls muted playsinline loop preload="none" poster="media/pedal-real-third-person.webp" src="media/pedal-real-third-person.mp4" aria-label="Real G1 pedal-bin and paper-drop execution filmed from a phone in a third-person view"></video><figcaption>Pedal bin · real G1</figcaption></figure>
@@ -67,7 +67,7 @@
 
 <section class="method" id="method">
       <div class="wrap section">
-        <p class="eyebrow">Method</p><h2>From an instruction to a policy</h2>
+        <p class="eyebrow">02 / Method</p><h2>From an instruction to a policy</h2>
         <div class="steps">
           <div id="stages">
             <details open data-clip="human">
@@ -96,7 +96,7 @@
       </div>
     </section>
 
-<section class="wrap section study" id="transfer"><p class="eyebrow">02 / Motion transfer</p><h2>From humans to humanoids</h2><p>Compare the timing of a reach, a step or a grasp. Each pair shares one playback clock.</p>
+<section class="wrap section study" id="transfer"><p class="eyebrow">03 / Motion transfer</p><h2>From humans to humanoids</h2><p>Compare the timing of a reach, a step or a grasp. Each pair shares one playback clock.</p>
 <div class="viewerBar"><div class="choices" data-group="pairs">
 <button type="button" aria-pressed="true">Lift a bag</button>
 <button type="button" aria-pressed="false">Step on a pedal</button>
@@ -108,9 +108,9 @@
 <div class="ends"><strong id="originLabel">Human video</strong><span id="targetLabel">G1 + O6 · Guided replay</span></div>
 <p id="motionNote" aria-live="polite">The smaller bag stands 25 cm tall including its handles. G1 reaches lower to close its fingers before lifting.</p>
 </section>
-<section class="tinted"><div class="wrap section study"><p class="eyebrow">03 / Physical interaction</p><h2>Hold on or let go?</h2><p>During guided replay, the hand must keep contact with a moving handle but separate from a spring-loaded button. The curves track the simulated objects as the video plays.</p><div class="twins"><div class="trace" data-name="bag" data-unit="cm"><video class="auto" controls muted playsinline loop preload="none" poster="media/small-handle.webp" src="media/small-handle.mp4" aria-label="Handle grasp · bag lift"></video><div class="ends"><strong>Handle grasp · bag lift</strong><output></output></div><canvas width="900" height="140" aria-label="Handle grasp · bag lift over time"></canvas></div><div class="trace" data-name="panel" data-unit="mm"><video class="auto" controls muted playsinline loop preload="none" poster="media/panel.webp" src="media/panel.mp4" aria-label="Index press · button travel"></video><div class="ends"><strong>Index press · button travel</strong><output></output></div><canvas width="900" height="140" aria-label="Index press · button travel over time"></canvas></div></div></div></section>
+<section class="tinted"><div class="wrap section study"><p class="eyebrow">04 / Physical interaction</p><h2>Hold on or let go?</h2><p>During guided replay, the hand must keep contact with a moving handle but separate from a spring-loaded button. The curves track the simulated objects as the video plays.</p><div class="twins"><div class="trace" data-name="bag" data-unit="cm"><video class="auto" controls muted playsinline loop preload="none" poster="media/small-handle.webp" src="media/small-handle.mp4" aria-label="Handle grasp · bag lift"></video><div class="ends"><strong>Handle grasp · bag lift</strong><output></output></div><canvas width="900" height="140" aria-label="Handle grasp · bag lift over time"></canvas></div><div class="trace" data-name="panel" data-unit="mm"><video class="auto" controls muted playsinline loop preload="none" poster="media/panel.webp" src="media/panel.mp4" aria-label="Index press · button travel"></video><div class="ends"><strong>Index press · button travel</strong><output></output></div><canvas width="900" height="140" aria-label="Index press · button travel over time"></canvas></div></div></div></section>
 <section class="section wrap study" id="layouts">
-<p class="eyebrow">04 / Data augmentation</p><h2>One demonstration, many layouts</h2>
+<p class="eyebrow">05 / Data augmentation</p><h2>One demonstration, many layouts</h2>
 <p id="layoutIntro">A single bag lift becomes three motor demonstrations. As the handle moves lower, G1 must bend farther before it closes its fingers.</p>
 <div class="choices" data-group="variations">
 <button aria-pressed="true">Bag height</button><button aria-pressed="false">Panel 01–04</button><button aria-pressed="false">Panel 05–08</button><button aria-pressed="false">Panel 09–12</button>
@@ -119,16 +119,17 @@
 <video class="auto" id="variants" controls muted playsinline loop preload="none" poster="media/sizes.webp" src="media/sizes.mp4" aria-label="Three bag heights with synchronized close-ups"></video>
 <div class="ends"><span id="legend">Total height including handles · independent motor replays</span><a href="panel-layouts.csv" download>Panel offsets ↓</a></div>
 </section>
-<section class="tinted" id="policy"><div class="section wrap study"><p class="eyebrow">05 / Object-conditioned policies</p><h2>Where should the hand go?</h2><p>Choose a floor to replay a closed-loop simulation. The controller receives the button position relative to the pelvis and the robot’s own state. It never receives the floor number.</p>
+<section class="tinted" id="policy"><div class="section wrap study"><p class="eyebrow">06 / Object-conditioned policies</p><h2>Where should the hand go?</h2><p>Choose a floor to replay a closed-loop simulation. The controller receives the button position relative to the pelvis and the robot’s own state. It never receives the floor number.</p>
 <div class="floors"><div class="choices" data-group="floor"><button type="button" aria-pressed="true">B1</button><button type="button" aria-pressed="false">6</button><button type="button" aria-pressed="false">9</button><button type="button" aria-pressed="false">16</button></div><video class="auto" controls muted playsinline loop preload="none" poster="media/floor_B1.webp" src="media/floor_B1.mp4" aria-label="Elevator · B1"></video></div>
 <div class="summaryScores"><div><strong>27 / 31</strong> Bag lift</div><div><strong>55 / 63</strong> Button press</div><p>Closed-loop simulation checks across targets, shifts, measurement biases and layouts. These development runs include training conditions.</p></div></div></section>
 <section class="section wrap study realPolicy" id="real-policy">
-<p class="eyebrow">06 / Real policy execution</p><h2>One task, two views</h2>
-<p>The policy acts from the robot’s own head-camera state. The phone view is the independent record of the same pedal-bin and paper-drop execution.</p>
+<p class="eyebrow">07 / Real policy execution</p><h2>One task, two synchronized views</h2>
+<p>The robot-observed stream is the state source. The phone view is an independent recording of the same pedal-bin and paper-drop execution, and is never used as policy input.</p>
 <div class="realPolicyGrid">
-  <figure class="glassPanel stateCard"><video class="auto" controls muted playsinline loop preload="none" poster="media/pedal-real-head.webp" src="media/pedal-real-head.mp4" aria-label="Robot head-camera state while executing the pedal-bin and paper-drop task"></video><figcaption><span>Robot-observed state</span><small>Head camera · policy input</small></figcaption></figure>
-  <figure class="glassPanel stateCard"><video class="auto" controls muted playsinline loop preload="none" poster="media/pedal-real-third-person.webp" src="media/pedal-real-third-person.mp4" aria-label="Phone recording of the real G1 executing the pedal-bin and paper-drop task"></video><figcaption><span>Independent execution record</span><small>Phone third-person view · evaluation evidence</small></figcaption></figure>
+  <figure class="glassPanel stateCard"><video class="auto" data-sync-group="pedal-policy" controls muted playsinline loop preload="none" poster="media/pedal-real-head.webp" src="media/pedal-real-head.mp4" aria-label="Robot head-camera state while executing the pedal-bin and paper-drop task"></video><figcaption><span>Robot-observed state</span><small>Head camera · state used by the policy</small></figcaption></figure>
+  <figure class="glassPanel stateCard"><video class="auto" data-sync-group="pedal-policy" controls muted playsinline loop preload="none" poster="media/pedal-real-third-person.webp" src="media/pedal-real-third-person.mp4" aria-label="Phone recording of the real G1 executing the pedal-bin and paper-drop task"></video><figcaption><span>Independent execution record</span><small>Phone third-person view · result only</small></figcaption></figure>
 </div>
+<div class="phaseLine" aria-label="Task phases"><span>Approach</span><span>Pedal press</span><span>Paper release</span><span>Recovery</span><b id="realPolicyClock">Shared clock · 0:00</b></div>
 </section>
   </main>
   <footer><div class="wrap">
@@ -137,7 +138,7 @@
     <a href="https://github.com/ForgeAI-Robotics/YanLing">GitHub</a>
     <a href="https://github.com/ForgeAI-Robotics/YanLing/tree/main/doc">Documentation</a>
     <details><summary>Media credits</summary>
-<p>The camera lift uses the same GRAB s9 motion as the opening background sequence. The source animation uses SMPL-X. The G1 and hand views show the same guided simulation at half speed. The three camera recordings have been cropped and faces obscured.</p>
+<p>The camera lift uses the same GRAB s9 motion as the opening background sequence. The source animation uses SMPL-X. The G1 and hand views show the same guided simulation at half speed. The real G1 section labels the head-camera observation stream separately from the phone recording used as external execution evidence.</p>
       <p>In the background, simulated G1s lift bags and press elevator buttons. The scene also includes four simulated G1 replays retargeted from <a href="https://juzezhang.github.io/HOIM3_ProjectPage/">HOI-M³</a> (Juze Zhang et al., CVPR 2024). For the background we adjusted the timing and repeated these chair and keyboard interactions across the crowd. The <a href="https://huggingface.co/datasets/JuzeZhang/HOI-M3">dataset</a> is released for non-commercial academic research under <a href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a>.</p>
       <p>The film includes visualizations based on <a href="https://grab.is.tue.mpg.de/">GRAB</a>, <a href="https://smpl-x.is.tue.mpg.de/">SMPL-X</a> and <a href="https://virtualhumans.mpi-inf.mpg.de/behave/">BEHAVE</a>. The crowd repeats motion clips for the camera. The paired simulations and the hardware excerpt come from separate experiments. <a href="media/Manrope-OFL.txt">Manrope font license</a> · <a href="https://github.com/ForgeAI-Robotics/YanLing/blob/main/NOTICE">Project notices</a></p>
     </details>
