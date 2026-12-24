@@ -28,7 +28,7 @@
   <header>
     <nav class="wrap" aria-label="Main">
       <a class="brand" href="#top"><img src="yanling.svg" width="40" height="30" alt="">YanLing</a>
-      <a class="extra" href="#skills">Skills</a><a href="#method">Method</a><a class="extra" href="#layouts">Data</a><a href="#policy">Policy</a><a href="#hardware">Hardware</a>
+      <a href="#method">Method</a><a class="extra" href="#layouts">Data</a><a href="#policy">Policy</a><a href="#hardware">Hardware</a>
       <a class="repo" aria-label="GitHub repository" href="https://github.com/ForgeAI-Robotics/YanLing"><svg><use href="#github"/></svg><span>GitHub</span><svg class="diagonal"><use href="#arrow"/></svg></a>
     </nav>
   </header>
@@ -53,42 +53,15 @@
       </div>
     </section>
 
-<section class="wrap section" id="skills">
-      <div class="heading">
-        <div><p class="eyebrow">Skill gallery</p><h2>Whole-body interaction</h2></div>
-        <p>Explore four motion replays on a Unitree G1 with O6 hands. Watch how foot placement and hand contact change as the object moves.</p>
-      </div>
-      <div class="gallery">
-        <figure>
-          <video class="auto" controls playsinline muted loop preload="none" poster="media/push.webp" src="media/push.mp4" aria-label="G1 pushes a chair under a desk with both hands."></video>
-          <figcaption>Push a chair</figcaption>
-        </figure>
-        <figure>
-          <video class="auto" controls playsinline muted loop preload="none" poster="media/lift.webp" src="media/lift.mp4" aria-label="G1 lowers to the jug, rises with it and turns it."></video>
-          <figcaption>Lift a water jug</figcaption>
-        </figure>
-        <figure>
-          <video class="auto" controls playsinline muted loop preload="none" poster="media/drop.webp" src="media/drop.mp4" aria-label="G1 steps on the pedal and releases paper above the bin."></video>
-          <figcaption>Use a pedal bin</figcaption>
-        </figure>
-        <figure>
-          <video class="auto" controls playsinline muted loop preload="none" poster="media/fridge.webp" src="media/fridge.mp4" aria-label="G1 switches hands as it opens the refrigerator."></video>
-          <figcaption>Open a refrigerator</figcaption>
-        </figure>
-      </div>
-      <div class="note">Isaac Sim 4.5 · The first three clips show retargeted references. The door handoff comes from a separate simulation recording at 2× speed. These replays show timing and pose. <a href="https://github.com/ForgeAI-Robotics/YanLing/blob/main/doc/gallery.md">Replay details <svg><use href="#arrow"/></svg></a></div>
-    </section>
-
 <section class="section wrap study" id="hardware">
 <p class="eyebrow">01 / On the real G1</p><h2>Real robot execution first</h2>
 <p>Physical G1 recordings lead the story. The recognition view beside them shows how a pedal-bin interaction is interpreted before it reaches the robot.</p>
-<div class="realShowcase">
+<div class="realShowcase realOnly">
   <div class="realTasks">
-    <figure class="glassPanel"><video class="auto realPortrait landscapeSource" controls muted playsinline loop preload="none" poster="media/hardware.webp" src="media/hardware.mp4" aria-label="Real G1 pedal-bin execution with full-body, side and head views"></video><figcaption>Pedal bin · real G1</figcaption></figure>
+    <figure class="glassPanel"><video class="auto realPortrait" controls muted playsinline loop preload="none" poster="media/pedal-real-third-person.webp" src="media/pedal-real-third-person.mp4" aria-label="Real G1 pedal-bin and paper-drop execution filmed from a phone in a third-person view"></video><figcaption>Pedal bin · real G1</figcaption></figure>
     <figure class="glassPanel"><video class="auto realPortrait" controls muted playsinline loop preload="none" poster="media/open-bridge.webp" src="media/open-bridge.mp4" aria-label="Real G1 opening a refrigerator in the real environment"></video><figcaption>Refrigerator · opening sequence</figcaption></figure>
     <figure class="glassPanel"><video class="auto realPortrait" controls muted playsinline loop preload="none" poster="media/fridgeReal.webp" src="media/fridgeReal.mp4" aria-label="Real G1 refrigerator interaction in the field"></video><figcaption>Refrigerator · field view</figcaption></figure>
   </div>
-  <figure class="glassPanel recognition"><video class="auto" controls muted playsinline loop preload="none" poster="media/track-drop.webp" src="media/track-drop.mp4" aria-label="Pedal-bin recognition view with human video, body tracking and G1 scene"></video><figcaption>Pedal bin · recognition and scene transfer</figcaption><p>Human reference, contact tracking and the simulated G1 remain visible in one synchronized view.</p></figure>
 </div>
 </section>
 
@@ -149,6 +122,14 @@
 <section class="tinted" id="policy"><div class="section wrap study"><p class="eyebrow">05 / Object-conditioned policies</p><h2>Where should the hand go?</h2><p>Choose a floor to replay a closed-loop simulation. The controller receives the button position relative to the pelvis and the robot’s own state. It never receives the floor number.</p>
 <div class="floors"><div class="choices" data-group="floor"><button type="button" aria-pressed="true">B1</button><button type="button" aria-pressed="false">6</button><button type="button" aria-pressed="false">9</button><button type="button" aria-pressed="false">16</button></div><video class="auto" controls muted playsinline loop preload="none" poster="media/floor_B1.webp" src="media/floor_B1.mp4" aria-label="Elevator · B1"></video></div>
 <div class="summaryScores"><div><strong>27 / 31</strong> Bag lift</div><div><strong>55 / 63</strong> Button press</div><p>Closed-loop simulation checks across targets, shifts, measurement biases and layouts. These development runs include training conditions.</p></div></div></section>
+<section class="section wrap study realPolicy" id="real-policy">
+<p class="eyebrow">06 / Real policy execution</p><h2>One task, two views</h2>
+<p>The policy acts from the robot’s own head-camera state. The phone view is the independent record of the same pedal-bin and paper-drop execution.</p>
+<div class="realPolicyGrid">
+  <figure class="glassPanel stateCard"><video class="auto" controls muted playsinline loop preload="none" poster="media/pedal-real-head.webp" src="media/pedal-real-head.mp4" aria-label="Robot head-camera state while executing the pedal-bin and paper-drop task"></video><figcaption><span>Robot-observed state</span><small>Head camera · policy input</small></figcaption></figure>
+  <figure class="glassPanel stateCard"><video class="auto" controls muted playsinline loop preload="none" poster="media/pedal-real-third-person.webp" src="media/pedal-real-third-person.mp4" aria-label="Phone recording of the real G1 executing the pedal-bin and paper-drop task"></video><figcaption><span>Independent execution record</span><small>Phone third-person view · evaluation evidence</small></figcaption></figure>
+</div>
+</section>
   </main>
   <footer><div class="wrap">
     <a class="brand" href="#top"><img src="yanling.svg" alt="" width="34" height="26">YanLing</a>
