@@ -17,6 +17,10 @@ to the end at twice the recorded speed. We used the recorded body and door
 transforms without rescaling the opening angle. These replays show motion
 and timing. They do not independently test contact forces or balance.
 
+## Hardware refrigerator clip
+
+[Open-bridge MP4](../assets/gallery/open-bridge.mp4) is a 35-second portrait recording of a G1 opening a refrigerator in the real environment. The clip is a hardware demonstration and uses separate provenance from the Isaac Sim gallery.
+
 In the pedal-bin replay, the right forefoot presses the tread until its
 outer lower edge reaches the floor. The heel rests on the floor during
 the hold (source frames 53–102, zero-based). We kept the hinge location

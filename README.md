@@ -40,6 +40,18 @@ the return triggered recovery control. The earlier hardware policy and the
 gallery references have separate provenance.
 [Read the event timeline](doc/gallery.md#g1-hardware)
 
+### Hardware refrigerator opening
+
+<p align="center">
+  <video controls muted loop playsinline preload="metadata" width="432" poster="assets/gallery/open-bridge-poster.jpg">
+    <source src="assets/gallery/open-bridge.mp4" type="video/mp4"/>
+  </video>
+</p>
+
+This recording shows the G1 opening a refrigerator in the real environment. It is a
+hardware demonstration and is kept separate from the Isaac Sim refrigerator replay.
+[Open the MP4 directly](assets/gallery/open-bridge.mp4).
+
 ## Quick Start
 
 Try the approach planner on Linux with **Python 3.10**. This example runs
