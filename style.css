@@ -215,9 +215,11 @@ output{font-weight:750;color:var(--purple);font-variant-numeric:tabular-nums}
 .note,.summaryScores{background:rgba(255,255,255,.42);border-color:rgba(222,220,232,.74);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
 .choices button{background:rgba(255,255,255,.58);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
 .realPolicy{border-top:1px solid var(--border)}
-.realPolicyGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(18px,3vw,36px);margin-top:34px}
+.realPolicyGrid{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(220px,.55fr);gap:clamp(18px,3vw,36px);align-items:start;margin-top:34px}
 .stateCard{min-width:0;border-radius:20px;padding:10px}
 .stateCard video{aspect-ratio:16/9;border-radius:14px;object-fit:contain;background:#eceaf6}
+.statePair video{aspect-ratio:8/3;object-fit:contain}
+.independentCard video{aspect-ratio:9/16;object-fit:cover;max-width:min(100%,320px);margin-inline:auto}
 .stateCard figcaption{display:flex;align-items:baseline;justify-content:space-between;gap:14px;margin:12px 5px 4px;font-size:18px}
 .stateCard figcaption span{font-weight:760}
 .stateCard figcaption small{color:var(--muted);font-size:13px;font-weight:560}
@@ -236,6 +238,8 @@ output{font-weight:750;color:var(--purple);font-variant-numeric:tabular-nums}
 .realShowcase figcaption{font-size:13px;margin:8px 2px 2px}
 .realTasks{grid-template-columns:1fr}
 .realPolicyGrid{grid-template-columns:1fr;gap:20px}
+.statePair video{aspect-ratio:8/3}
+.independentCard video{max-width:360px}
 .stateCard figcaption{display:block;font-size:16px}
 .stateCard figcaption small{display:block;margin-top:3px}
 .phaseLine{display:block;line-height:2.2}
