@@ -73,6 +73,7 @@ def main():
     source.add_argument("--choice", choices=["best", "latest"], default="best")
     parser.add_argument("--seed", type=int, required=True)
     parser.add_argument("--pair-only", action="store_true")
+    parser.add_argument("--held-out-stances", action="store_true")
     args = parser.parse_args()
     torch.set_num_threads(1)
     checkpoint = args.exported or args.work / (args.choice + ".pt")
@@ -92,12 +93,15 @@ def main():
     )
     if sha256(checkpoint) != digest:
         raise ValueError("Checkpoint changed while loading")
+    replay.held_out_stances = args.held_out_stances
     rows = [
         replay.episode(i, f, args.seed)
         for f, n in [(False, 24), (True, 12)]
         for i in range(1 if args.pair_only else n)
     ]
     label = "pair" if args.pair_only else "panel"
+    if args.held_out_stances:
+        label += "_held_out_stances"
     dest = args.work / "evaluation" / digest / f"{label}_{args.seed}.json"
     if args.exported:
         dest = dest.parent / evidence["metadata_sha256"] / dest.name

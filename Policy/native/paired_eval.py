@@ -65,6 +65,8 @@ def assess(rows):
         raise ValueError("Incomplete 24 normal and 12 fault panel")
     for i in range(12):
         a, b = index[i, False], index[i, True]
+        if a.get("stance") != b.get("stance"):
+            raise ValueError(f"Unmatched stance for pair {i}")
         for name in ("roll", "pitch", "bias", "push_frame", "push"):
             if name not in a or name not in b or a[name] != b[name]:
                 raise ValueError(f"Unmatched disturbance for pair {i}, {name}")

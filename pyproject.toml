@@ -26,3 +26,7 @@ include = ["yanling*", "Text2Video*", "Video2Sim*", "Policy*", "DataAugment*"]
 [tool.setuptools.package-data]
 Text2Video = ["prompts/*.txt"]
 Video2Sim = ["prompts/*.txt", "assets/*.xml"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

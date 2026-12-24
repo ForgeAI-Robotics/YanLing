@@ -16,7 +16,6 @@ source .venv/bin/activate
 python -m pip install -r environment/review.lock
 export MUJOCO_GL=disable
 python scripts/check_runtime.py review
-python -m unittest discover -s tests -p 'test_review_delivery.py' -v
 python -m yanling review /absolute/path/to/result.json --route search --per-band 4 --seed 42
 ```
 

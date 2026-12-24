@@ -106,11 +106,11 @@ class Scene:
         ]
 
     @torch.no_grad()
-    def collect(self, base, actor, noise, rng, *, observer=None):
+    def collect(self, base, actor, noise, rng, *, observer=None, start=None):
         m = self.model
         body = MotorReplay(m, base, self.ref, self.times, self.servo)
         data = mujoco.MjData(m)
-        data.qpos[:] = self.ref[0]
+        data.qpos[:] = self.ref[0] if start is None else start
         mujoco.mj_forward(m, data)
         states, actions, nominal = [self.observe(data)], [], []
         device = actor.limit.device

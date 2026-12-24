@@ -18,6 +18,7 @@ from .scene import Sim
 class ScalarReplay:
     def __init__(self, task, model, bank, student, reference):
         self.task = task
+        self.held_out_stances = False
         self.model = copy(model)
         self.bank = deepcopy(bank)
         self.bank["limits"] = self.model.jnt_range[self.model.actuator_trnid[:, 0]]
@@ -43,6 +44,15 @@ class ScalarReplay:
         rng = np.random.default_rng(seed + case)
         m = copy(self.model)
         q = self.ref[0].copy()
+        stance = None
+        if self.held_out_stances:
+            from Policy.stance import StandingStart
+
+            q, stance = StandingStart(m, q, carry_paper=self.task == "pedal").sample(
+                seed, case, held_out=True
+            )
+            if q is None:
+                q = self.ref[0].copy()
         shift = rng.uniform(-0.018, 0.018, 2)
         angle = rng.uniform(-6, 6)
         if self.task == "jug":
@@ -66,6 +76,8 @@ class ScalarReplay:
             self.task,
         )
         roll, pitch = rng.uniform(-0.008, 0.008), rng.uniform(-0.006, 0.006)
+        if stance is not None:
+            roll = pitch = 0.0
         for side, sign in (("left", 1), ("right", -1)):
             for axis, delta in (("roll", roll), ("pitch", pitch)):
                 for part, factor in (("hip", sign), ("ankle", -sign)):
@@ -77,6 +89,7 @@ class ScalarReplay:
         info = {
             "case": case,
             "fault": fault,
+            "stance": stance,
             "roll": roll,
             "pitch": pitch,
             "bias": bias.tolist(),
@@ -93,6 +106,8 @@ class ScalarReplay:
 
         stream = ObjectStream(sensing)
         m, q, rng, info = self.scenario(case, fault, seed)
+        if info["stance"] is not None and not info["stance"]["applied"]:
+            return dict(info, passed=False, steps=0, veto=["infeasible_stance"])
         bank = self.bank
         history = torch.zeros(10, 1, 93)
         prev = torch.zeros(1, 41)

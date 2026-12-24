@@ -19,7 +19,7 @@ def resolve_inputs(settings, root, video):
         if not original.exists():
             original = directory / "clip.mp4"
         if sha256(original) != sha256(video):
-            raise ValueError("CHORD cache requires the identical source video")
+            raise ValueError("CHORD cache requires an identical source video")
         files = native_files(directory, original)
         if not settings.get("runtime"):
             return files, None, {name: sha256(path) for name, path in files.items()}

@@ -135,3 +135,5 @@ In the installed perception environment run
 tracks one person and counts confident in-frame ViTPose detections for both
 wrists, both ankles and all twelve limb landmarks. Camera motion estimation
 and 3D fitting are independent downstream checks.
+
+For the separate 51-reference fine-tuning study, see [Reference-conditioned interaction training](interaction-policy.md).

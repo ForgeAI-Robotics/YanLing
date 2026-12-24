@@ -115,6 +115,11 @@ class Runtime(JointTraining):
         if len(b.right_arm) != 7:
             raise ValueError("Incompatible G1 arm layout")
         self.course = FullCourse(self)
+        self.stances = None
+        if not getattr(options, "fixed_stance", False):
+            from .stance_bank import StanceBank
+
+            self.stances = StanceBank(s.p.model, b, options.seed)
         self.warm_history = reset_history(self)
         self.reset(self.first.clone())
         self.spec = dict(
@@ -123,6 +128,7 @@ class Runtime(JointTraining):
             seed=options.seed,
             rank=rank,
             parent_sha256=parent,
+            stance_bank=self.stances.metadata if self.stances else None,
             motor_order=[s.p.model.joint(s.p.model.actuator_trnid[j, 0]).name for j in range(41)],
             digest=b.digest,
             controller=EXPORT_SHA256,

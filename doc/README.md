@@ -15,4 +15,4 @@
 | [Policy](policy.md) | Verified dataset loading, object-conditioned control and training |
 | [Video2Policy](video2policy.md) | Automatic motor demonstration generation and independent pilot replay |
 | [Native SuperMimic](native-policy.md) | Paired motor banks, joint training, adaptive learning rate and independent evaluation |
-| [Verification](development/verification.md) | Regression tests, release checks and known limits |
+| [Verification](development/verification.md) | Run audits, release checks and known limits |

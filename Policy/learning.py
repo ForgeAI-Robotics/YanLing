@@ -38,12 +38,12 @@ def fixed(model):
 class Learner:
     """Fit simulator increments, then update only the residual through imagined states."""
 
-    def __init__(self, width, limits, device):
+    def __init__(self, width, limits, device, *, actor_lr=3e-5, model_lr=3e-4):
         self.device = device
         self.actor = Residual(width).to(device)
         self.dynamics = network(width + 41, width).to(device)
-        self.actor_opt = torch.optim.Adam(self.actor.parameters(), lr=3e-5)
-        self.model_opt = torch.optim.Adam(self.dynamics.parameters(), lr=3e-4)
+        self.actor_opt = torch.optim.Adam(self.actor.parameters(), lr=actor_lr)
+        self.model_opt = torch.optim.Adam(self.dynamics.parameters(), lr=model_lr)
         self.bounds = torch.as_tensor(limits, device=device, dtype=torch.float32).T
 
     @staticmethod
@@ -53,19 +53,29 @@ class Learner:
         nn.utils.clip_grad_norm_(module.parameters(), 1.0, error_if_nonfinite=True)
         opt.step()
 
-    def update(self, episode, horizon, batch=64, *, warmup=False):
+    def update(self, episode, horizon, batch=64, *, warmup=False, emphasize_start=False):
         state, action, nominal, goal = [
             torch.as_tensor(a, dtype=torch.float32, device=self.device) for a in episode
         ]
         if not 1 <= horizon <= len(action):
             raise ValueError("Episode too short for imagination horizon")
-        i = torch.randint(len(action), (batch,), device=self.device)
+
+        def windows(count):
+            indices = torch.randint(count, (batch,), device=self.device)
+            if emphasize_start:
+                # Keep full-episode coverage and include the handoff in both optimizers.
+                n = max(1, batch // 4)
+                indices[:n] = torch.randint(min(50, count), (n,), device=self.device)
+                indices[0] = 0
+            return indices
+
+        i = windows(len(action))
         delta = self.dynamics(torch.cat((state[i], action[i]), -1))
         model_loss = (state[i] + delta - state[i + 1]).square().mean()
         self.step(model_loss, self.dynamics, self.model_opt)
         if warmup:
             return {"dynamics_mse": model_loss.item()}
-        i = torch.randint(len(action) - horizon + 1, (batch,), device=self.device)
+        i = windows(len(action) - horizon + 1)
         x = state[i]
         loss = 0.0
         with fixed(self.dynamics):

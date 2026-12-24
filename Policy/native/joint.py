@@ -81,6 +81,8 @@ class JointTraining:
         p.q[mask] = b.q[clip, t]
         p.v[mask] = b.v[clip, t]
         p.q[mask, 7:22] += torch.randn(n, 15, device=self.t.device) * 0.002
+        if self.stances is not None:
+            self.stances.apply(p.q, mask, clip, t, self.course.level)
         if self.args.robust:
             adaptation.reset_variation(self, mask, t)
             if self.args.full_course:

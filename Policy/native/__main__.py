@@ -52,6 +52,7 @@ def main(argv=None):
     parser.add_argument(
         "--jug-recovery", action="store_true", help="Blend the calibrated missed-grasp return"
     )
+    parser.add_argument("--fixed-stance", action="store_true", help="Disable multi-stance resets")
     args = parser.parse_args(argv)
     if args.jug_recovery and (args.task != "jug" or args.mode == "check"):
         parser.error("--jug-recovery requires jug smoke or train")

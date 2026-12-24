@@ -22,6 +22,7 @@ def train(args, folders, work, report):
 
     prepare_graphics()
     from .simulation import Scene
+    from .stance import StandingStart
 
     torch.manual_seed(args.seed)
     torch.set_num_threads(1)
@@ -34,17 +35,31 @@ def train(args, folders, work, report):
         scene = Scene(folder, profile)
         if learner is None:
             width = scene.goals.shape[1]
-            learner = Learner(width, scene.limits, args.device)
+            learner = Learner(width, scene.limits, args.device, actor_lr=getattr(args, "actor_lr", 3e-5), model_lr=getattr(args, "model_lr", 3e-4))
             report.update(spec=scene.spec, state_width=width)
         if scene.spec != report["spec"]:
             raise ValueError("Incompatible motor or object layout between samples")
-        tape = scene.collect(base, learner.actor, args.noise, rng)
+        start, stance = None, {"applied": False, "nominal": True}
+        # Rotate the nominal slot when the number of layouts is a multiple of five.
+        offset = episode // len(folders) if len(folders) % 5 == 0 else 0
+        if not getattr(args, "fixed_stance", False) and (episode + offset) % 5 != 0:
+            scale = min(1.0, 0.5 + episode / args.episodes)
+            start, stance = StandingStart(scene.model, scene.ref[0]).sample(
+                args.seed, episode, scale=scale
+            )
+        tape = scene.collect(base, learner.actor, args.noise, rng, start=start)
         if len(tape[1]) < args.horizon:
             raise ValueError("Trajectory terminated before the training horizon")
         for step in range(args.updates):
-            metrics = learner.update(tape, args.horizon, warmup=episode == 0 and step < args.warmup)
+            metrics = learner.update(
+                tape,
+                args.horizon,
+                warmup=episode == 0 and step < args.warmup,
+                emphasize_start=stance["applied"],
+            )
         row = dict(
             episode=episode,
+            stance=stance,
             sample=folder.name,
             steps=len(tape[1]),
             full_length=len(tape[1]) == len(scene.clock) - 1,
@@ -85,6 +100,9 @@ def main(argv=None):
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--noise", type=float, default=0.003)
     parser.add_argument("--device", default="cpu")
+    parser.add_argument("--actor-lr", type=float, default=3e-5)
+    parser.add_argument("--model-lr", type=float, default=3e-4)
+    parser.add_argument("--fixed-stance", action="store_true", help="Disable multi-stance resets")
     args = parser.parse_args(argv)
     if (
         min(args.episodes, args.horizon, args.updates) < 1

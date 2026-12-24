@@ -17,6 +17,9 @@ def reset_variation(loop, mask, t):
     q[k, :2] += xy
     if b.pedal:
         q[k, 60:62] += xy
+    if getattr(loop, "stances", None) is not None:
+        # Independent hip/ankle jitter would invalidate the fitted foot poses.
+        return
     roll, pitch = (torch.rand(2, n, device=q.device) - 0.5) * 0.016 * scale
     m = loop.sim.p.model
     for side, sign in (("left", 1), ("right", -1)):
