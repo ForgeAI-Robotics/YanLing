@@ -31,10 +31,9 @@ h1,h2{font-weight:800;letter-spacing:-.06em;line-height:1.11}
 h1{font-size:clamp(94px,9.65vw,165px);margin:8px 0 13px -.055em;letter-spacing:-.058em;line-height:1.18;padding-bottom:.07em;background:linear-gradient(106deg,#241b40 4%,#573790 77%,#7753b3);color:transparent;background-clip:text}
 .intro p{font-size:clamp(21px,1.92vw,33px);font-weight:610;line-height:1.37;letter-spacing:-.035em;color:#433b59;text-wrap:balance}
 .actions{gap:32px;margin-top:36px;font-size:16px;font-weight:740}
-.watch{padding:15px 23px;gap:11px;line-height:1.42;border-radius:40px;color:white;background:#603cba;box-shadow:0 5px 15px #6c3abb21}
+.watch{padding:15px 23px;gap:11px;line-height:1.42;border-radius:40px}
 .watch svg{font-size:18px}
-.watch span{border-left:1px solid #ffffff51;padding-left:12px;margin-left:2px;color:#ede7ff;font-size:13px;font-weight:530}
-.watch:hover{background:#4b2d94;color:white}
+.watch span{border-left:1px solid #ffffff51;padding-left:12px;margin-left:2px;color:#fff;font-size:13px;font-weight:600}
 .more{gap:8px;width:fit-content;font-weight:750}
 .more svg{font-size:1.1em}
 .transport{position:absolute;right:var(--gutter);bottom:28px;gap:10px;padding:3px 16px 3px 4px;background:#ffffffcd;backdrop-filter:blur(12px);font-size:12px;font-weight:730;border-radius:50px;font-variant-numeric:tabular-nums}
@@ -162,7 +161,6 @@ body:has(dialog[open]){overflow:hidden}
 .choices,.ends,.scores{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .choices{margin:28px 0 18px}
 .choices button{border:1px solid var(--border);padding:9px 18px;font-weight:700;border-radius:32px;background:white}
-.choices button[aria-pressed=true]{background:var(--purple);color:white}
 .choices button:hover{border-color:var(--purple)}
 .ends{justify-content:space-between;font-size:14px;margin:12px 0}
 canvas{display:block;width:100%}
@@ -226,6 +224,48 @@ output{font-weight:750;color:var(--purple);font-variant-numeric:tabular-nums}
 .realPortrait{aspect-ratio:9/16!important;border-radius:14px;object-fit:cover}
 .note{background:rgba(255,255,255,.42);border-color:rgba(222,220,232,.74);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
 .choices button{background:rgba(255,255,255,.58);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+/* Frosted violet controls. Keep the reflections behind the label. */
+.watch,.choices button[aria-pressed=true]{
+  position:relative;
+  isolation:isolate;
+  color:#fff;
+  border-color:transparent;
+  background:
+    radial-gradient(ellipse at 75% 118%,#b499ff9c,transparent 44%),
+    linear-gradient(115deg,#5934b0e8,#47228fef 50%,#6840c1e8);
+  -webkit-backdrop-filter:blur(16px) saturate(145%);
+  backdrop-filter:blur(16px) saturate(145%);
+  box-shadow:
+    inset 0 1px 1px #ffffffaa,inset 0 -2px 3px #30106555,
+    inset 0 0 0 1px #e6dfff55,0 0 0 1px #4e269933,
+    0 3px 6px #37156d20,0 8px 19px #6339b62b;
+  text-shadow:0 1px 2px #2c10584d;
+}
+.watch::before,.choices button[aria-pressed=true]::before{
+  content:"";
+  position:absolute;
+  z-index:-1;
+  pointer-events:none;
+  inset:2px;
+  border-radius:inherit;
+  background:
+    radial-gradient(ellipse 72% 68% at 32% -19%,#ffffffa6,transparent),
+    linear-gradient(115deg,transparent 32%,#ffffff15 44%,transparent 57%) 70% 0 / 170% 100%,
+    linear-gradient(#ffffff29,transparent 48%);
+  box-shadow:inset 0 1px 0 #ffffff52,inset 0 -1px 0 #ddccff42;
+  transition:background-position .45s ease;
+}
+@media (hover:hover){
+  .watch:hover::before,.choices button[aria-pressed=true]:hover::before{
+    background-position:0 0,15% 0,0 0;
+  }
+}
+.watch:active,.choices button[aria-pressed=true]:active{
+  box-shadow:inset 0 2px 6px #2e105c66,0 2px 5px #48247c22;
+}
+@media(prefers-reduced-motion:reduce){
+  .watch::before,.choices button[aria-pressed=true]::before{transition:none}
+}
 .realPolicy{border-top:1px solid var(--border)}
 .realPolicyGrid{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(220px,.55fr);gap:clamp(18px,3vw,36px);align-items:start;margin-top:34px}
 .stateCard{min-width:0;border-radius:20px;padding:10px}
