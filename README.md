@@ -8,6 +8,12 @@
     <a href="examples/README.md"><img src="https://img.shields.io/badge/Examples-Quickstart-157A70?style=flat-square" alt="Examples"/></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache--2.0-595269?style=flat-square" alt="Apache 2.0"/></a>
   </p>
+  <p>
+    <a href="https://arxiv.org/abs/2612.41243"><strong>arXiv:2612.41243</strong></a> ·
+    <a href="https://arxiv.org/pdf/2612.41243">Paper PDF</a> ·
+    <a href="https://forgeai-robotics.github.io/YanLing/">Project Page</a> ·
+    <a href="#citation">BibTeX</a>
+  </p>
   <p><a href="#skill-gallery">Skill Gallery</a> · <a href="#sim-to-real">Sim-to-Real</a> · <a href="#quick-start">Quick Start</a> · <a href="#policy-learning">Policy Learning</a></p>
 </div>
 
@@ -115,6 +121,24 @@ alternates dynamics fitting with policy updates through imagined interactions.
 
 The release excludes raw footage, private reconstruction caches, robot meshes
 and model weights. [Dependencies and release scope](doc/release.md)
+
+## Citation
+
+If you use YanLing in your research, please cite [our paper](https://arxiv.org/abs/2612.41243).
+
+~~~bibtex
+@misc{liu2026yanling,
+  title         = {{YanLing}: Contact-Centric Humanoid Skill Learning from Language and Human Demonstrations},
+  author        = {Minghua Liu and Bingqing Zhao and Han Yu and Yuchen Huang and
+                   Yifan Wang and Ling Tak Chung and Jintao Xu and Xinzhou Wang},
+  year          = {2026},
+  eprint        = {2612.41243},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.RO},
+  doi           = {10.48550/arXiv.2612.41243},
+  url           = {https://arxiv.org/abs/2612.41243}
+}
+~~~
 
 ## Acknowledgments
 
