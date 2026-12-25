@@ -334,3 +334,25 @@ output{font-weight:750;color:var(--purple);font-variant-numeric:tabular-nums}
   .byline{grid-template-columns:repeat(2,auto);font-size:clamp(13px,3.8vw,16px);column-gap:6vw}
   .affiliations{display:grid;grid-template-columns:auto;font-size:13px;row-gap:2px}
 }
+
+/* Paper and citation */
+.paperLink{padding:12px 20px;border-radius:40px;color:#4c308f;border:1px solid #9074c955;
+  background:linear-gradient(155deg,#ffffffd9,#eee7ffa6);box-shadow:inset 0 1px 1px white,0 4px 12px #51348d0e;
+  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.paperLink:hover{border-color:#8966c9;background-color:white}
+.paperResources,.citeBar{display:flex;align-items:center;justify-content:center;gap:10px 22px;flex-wrap:wrap;
+  font-size:14px;font-weight:750;color:#513491}
+.paperResources{margin-top:12px}
+.paperResources a,.paperResources button,.citeBar button{display:inline-flex;align-items:center;gap:5px;padding:9px 0}
+.paperResources button::after{content:"+"}
+.paperResources button[aria-expanded=true]::after{content:"−"}
+.paperResources :is(a,button):hover,.citeBar :is(a,button):hover{text-decoration:underline}
+.citation{max-width:920px;margin:14px auto 0;padding:14px 22px 20px;text-align:left;border-radius:16px}
+.citeBar{justify-content:space-between;border-bottom:1px solid var(--border)}
+.citation pre{margin:14px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;user-select:all;font-size:13px}
+@media(max-width:530px){
+  .paperLink{padding:10px 15px}
+  .paperResources,.citeBar{gap:4px 12px;font-size:13px}
+  .citation{padding:10px 14px 16px}
+  .citation pre{font-size:12px}
+}

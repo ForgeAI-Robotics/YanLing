@@ -263,3 +263,29 @@ statePairVideo?.addEventListener('loadedmetadata',alignRealPolicyCards);
 independentRecordVideo?.addEventListener('loadedmetadata',alignRealPolicyCards);
 window.addEventListener('load',alignRealPolicyCards);
 alignRealPolicyCards();
+
+const citeToggle = document.querySelector('#citeToggle');
+const citation = document.querySelector('#citation');
+const copyCitation = document.querySelector('#copyCitation');
+citeToggle.addEventListener('click', () => {
+  citation.hidden = !citation.hidden;
+  citeToggle.setAttribute('aria-expanded', String(!citation.hidden));
+  if (!citation.hidden) citation.scrollIntoView({block: 'nearest'});
+});
+let copyTimer;
+copyCitation.addEventListener('click', async () => {
+  const code = citation.querySelector('code');
+  clearTimeout(copyTimer);
+  try {
+    await navigator.clipboard.writeText(code.textContent);
+    copyCitation.textContent = 'Copied';
+  } catch {
+    const range = document.createRange();
+    range.selectNodeContents(code);
+    const selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    copyCitation.textContent = 'Selected for copying';
+  }
+  copyTimer = setTimeout(() => { copyCitation.textContent = 'Copy BibTeX'; }, 2500);
+});
