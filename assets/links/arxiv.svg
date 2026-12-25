@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="82" height="32" viewBox="0 0 82 32">
+  <title>arXiv</title>
+  <linearGradient id="surface" x2="0" y2="1">
+    <stop stop-color="#51466e"/>
+    <stop offset="1" stop-color="#302747"/>
+  </linearGradient>
+  <rect x=".5" y=".5" width="81" height="31" rx="9" fill="url(#surface)" stroke="#302747"/>
+  <path d="M2 10Q2 2 10 2H72Q80 2 80 10" fill="none" stroke="#fff" stroke-opacity=".28"/>
+  <path transform="translate(12 7) scale(.9)" d="M11 3h6v6M17 3l-9 9M7 4H4a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1v-3" fill="none" stroke="#f0eaff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="55.5" y="21" text-anchor="middle" fill="white" font-family="Arial, sans-serif" font-size="14" font-weight="bold">arXiv</text>
+</svg>

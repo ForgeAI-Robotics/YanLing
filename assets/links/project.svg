@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="134" height="32" viewBox="0 0 134 32">
+  <title>Project Page</title>
+  <linearGradient id="surface" x2="0" y2="1">
+    <stop stop-color="#966bed"/>
+    <stop offset="1" stop-color="#6136b8"/>
+  </linearGradient>
+  <rect x=".5" y=".5" width="133" height="31" rx="9" fill="url(#surface)" stroke="#6136b8"/>
+  <path d="M2 10Q2 2 10 2H124Q132 2 132 10" fill="none" stroke="#fff" stroke-opacity=".28"/>
+  <path transform="translate(12 7) scale(.9)" d="M2 10a8 8 0 1 0 16 0a8 8 0 1 0-16 0M2 10h16M10 2C5 6 5 14 10 18C15 14 15 6 10 2Z" fill="none" stroke="#f0eaff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="81.5" y="21" text-anchor="middle" fill="white" font-family="Arial, sans-serif" font-size="14" font-weight="bold">Project Page</text>
+</svg>

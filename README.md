@@ -1,20 +1,14 @@
 <div align="center">
-  <img src="assets/yanling.svg" width="88" alt="YanLing"/>
+  <a href="https://robot-forge.com/"><img src="assets/yanling.svg" width="88" alt="YanLing by ForgeAI Robotics"/></a>
   <h1>YanLing</h1>
   <p><strong>Contact-Centric Humanoid Skill Learning from Language and Human Demonstrations</strong></p>
   <p>
-    <a href="https://robot-forge.com/"><img src="https://img.shields.io/badge/ForgeAI-Robotics-6946A6?style=flat-square" alt="ForgeAI Robotics"/></a>
-    <a href="doc/README.md"><img src="https://img.shields.io/badge/Docs-Guide-24689B?style=flat-square" alt="Documentation"/></a>
-    <a href="examples/README.md"><img src="https://img.shields.io/badge/Examples-Quickstart-157A70?style=flat-square" alt="Examples"/></a>
-    <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache--2.0-595269?style=flat-square" alt="Apache 2.0"/></a>
+    <a href="https://forgeai-robotics.github.io/YanLing/"><img src="assets/links/project.svg" alt="Project Page"/></a>
+    <a href="https://arxiv.org/abs/2612.41243"><img src="assets/links/arxiv.svg" alt="arXiv 2612.41243"/></a>
+    <a href="https://arxiv.org/pdf/2612.41243"><img src="assets/links/paper.svg" alt="Paper PDF"/></a>
+    <a href="doc/README.md"><img src="assets/links/docs.svg" alt="Docs"/></a>
+    <a href="#citation"><img src="assets/links/bibtex.svg" alt="BibTeX"/></a>
   </p>
-  <p>
-    <a href="https://arxiv.org/abs/2612.41243"><strong>arXiv:2612.41243</strong></a> ·
-    <a href="https://arxiv.org/pdf/2612.41243">Paper PDF</a> ·
-    <a href="https://forgeai-robotics.github.io/YanLing/">Project Page</a> ·
-    <a href="#citation">BibTeX</a>
-  </p>
-  <p><a href="#skill-gallery">Skill Gallery</a> · <a href="#sim-to-real">Sim-to-Real</a> · <a href="#quick-start">Quick Start</a> · <a href="#policy-learning">Policy Learning</a></p>
 </div>
 
 **YanLing** turns an instruction into demonstrations for whole-body humanoid skill learning.
