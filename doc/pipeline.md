@@ -222,13 +222,13 @@ include both a pickup adjustment and an approach. All grasp proposals use the co
 motor limits and require strict hold and replay checks. Explicit opening events
 also require a measured contact loss. The body remains reference-constrained.
 Each accepted sample includes the command in `reference.npz` and the integrated
-state in `replay.npz`. See [policy training](policy.md) for the separate
-free-base collection loop and the optional `--train-episodes` argument.
+state in `replay.npz`. The [policy input contract](policy.md) describes the
+additional physical scene, independent replay and reference tensors
+required by the free-base trainer.
 
-### Paired control
+### Motor demonstrations
 
-Use [Video2Policy](video2policy.md) to generate paired motor data for the calibrated chair scene.
-Use [the native training entry](native-policy.md) after paired physical demonstrations
-are available. Pass the upstream run with `--run` to keep calibration evidence and
-policy attempts together. The original `--train-episodes` option selects the compact
-diagnostic. It cannot create the recovery demonstrations needed by the native route.
+[Video2Policy](video2policy.md) builds a paired demonstration bank for a
+calibrated chair scene. Use `python -m yanling native check` to verify an
+existing bank. Policy optimization uses `python -m yanling train` with a
+prepared reference bundle.

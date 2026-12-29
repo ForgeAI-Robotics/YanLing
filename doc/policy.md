@@ -1,49 +1,107 @@
-# Object-conditioned G1 policy
+# Train a whole-body interaction policy
 
-For the three paired motor tasks use [native BONES-SEED training](native-policy.md). The commands below describe the earlier compact pipeline check.
+Use one training command per prepared scene. The adapter specifies the scene
+physics, contacts and success checks. The optimizer, schedule and selection
+procedure are shared. See [training and evaluation](interaction-policy.md)
+and [native runtime setup](native-policy.md).
 
-Use the simulation environment in [pipeline setup](pipeline.md#setup). Tested versions are recorded in `environment/video2sim-versions.json`. Run from the repository root. The verified export of [BONES-SEED 100k](https://github.com/CuboiLeo/SuperMimic-Reproduced/releases/tag/e8-boneseed-100k) must be registered under `checkpoints/video-to-sim/boneseed/` as `manifest.json` and `controller.ts`. The loader in `Video2Sim/simulation/boneseed.py` pins both the source weight and export hashes. Use the upstream license terms for the tracker and its motion data. Do not commit weights or local links.
+## Prepare an input bundle
 
-## Run
+Start with an accepted, independently replayed motor dataset. Put the files
+together in a directory under its owning `results/<task>/runs/<timestamp>/`
+with a `run.json` at the run root. Use a separate run for each dataset.
+The public release provides the loader and training code. You supply the
+scene export, motor replay evidence, reference clips and BONES-SEED weights.
+A video, a kinematic review or a chair demonstration bank still requires a
+compatible scene export before training.
 
-Append `--train-episodes 8` to a single-route or automatic YanLing request for a short pipeline check. Training starts only after one complete dataset is available. Use the standalone command to select an existing dataset or adjust optimization. Replace the task, timestamp and route below with the published run.
+| File | Contents |
+|---|---|
+| `robot.xml` | G1 with the O6 joints and collision geometry expected by [the environment](../Policy/interaction/environment.py) |
+| `manifest.json` | Ordered `hand_names` for 22 joints, plus the scene settings below |
+| `independent.json` | Report from an independent replay of the supplied motor commands |
+| `reference_0000.npz`, … | Contiguous, zero-based clips at 50 Hz, with no other NPZ files in the folder |
+| `target.xml` | Manipulation object for `jug`, `bag` or `panel` |
+| `bin.xml` and `paper.xml` | Articulated bin and free paper for `pedal` |
+
+For manipulation, include `task` matching the adapter, a MuJoCo `timestep`
+that divides 0.02 seconds, a list of contact `pairs` for `MjSpec.add_pair`
+and a `servo` object with `kp`, `kd` and `effort_limit_nm`. Keep the joint
+order, dimensions and named geometry consistent with the scene adapter.
+The disposal adapter uses its own bin geometry and hand gains.
+
+The motor report must record `independent=true`, `passed=true`,
+`tracker_loaded=false`, an empty `veto` list and a nonnegative
+`max_state_velocity_error` below 1e-7. The loader checks these fields and
+hashes the supplied files. Indexing does not run a motor replay or certify
+the provenance of a report. Use trusted exports and keep referenced meshes
+and external dependencies available.
+
+## Reference tensors
+
+Each NPZ contains a scalar `fps` of 50, unique `body_names`, and finite
+numeric arrays. T counts frames and B counts named bodies. Use the BONES
+body order and MuJoCo quaternion convention. The maximum length is 900
+frames. The scene checks require at least 166 frames for the panel, 146 for
+the bag and 16 for other adapters.
+
+| Scope | Fields and shapes |
+|---|---|
+| All clips | `joint_pos`, `joint_vel` (T, 29), `hand` (T, 44) with positions and velocities |
+| World coordinates | `body_pos_w`, `body_lin_vel_w`, `body_ang_vel_w` (T, B, 3), `body_quat_w` (T, B, 4) |
+| Manipulation | `hand_targets` (T, 12), `object_pose` (7,), `contact` (T,) with an active phase |
+| Jug and bag | `target` (T, 13) for free-body pose and velocity |
+| Panel | `target` (T, 2) for button displacement and velocity |
+| Disposal | `bin_pose` (7,), `hinges` (T, 4), `paper` (T, 13), `grasp` and `press` (T,) |
+
+The current disposal evaluation expects 51 reference clips. The bag adapter
+also consumes the annotated grasp event from the 30 Hz source timeline.
+The [input validator](../Policy/interaction/inputs.py) defines the exact
+file checks. The adapters assume compatible physical assets and event timing.
+
+## Index and run
+
+Set `BUNDLE` to the directory containing the files above. For a jug scene,
+create the index once after motor verification.
 
 ```bash
-source environment/pipeline.sh
-run="results/<task>/runs/<timestamp>"
-MUJOCO_GL=disable python -m Policy "$run/data-augment/<route>/results/result.json" \
-  --episodes 8 --updates 64 --warmup 32 --horizon 4 --seed 42 --device cpu
-python scripts/check_run_layout.py "$run"
+source environment/native-policy.sh
+export BUNDLE="$RUN/data-augment/interaction/results"
+python - <<'PY'
+import os
+from pathlib import Path
+from Policy.interaction.inputs import describe
+from Text2Video.artifacts import write_json
+
+data = Path(os.environ["BUNDLE"])
+write_json(data / "policy.json", describe(data, "jug"))
+PY
+export DATASET="$BUNDLE/policy.json"
+python -m yanling train "$DATASET" --check
+python -m yanling train "$DATASET" --gpu 0
 ```
 
-The episode count is a budget, not a convergence criterion. Samples are visited in publication order and cycled. Set at least one episode per sample for coverage. The seed controls model initialization, minibatch selection and exploration. The optional CUDA device affects neural network updates. MuJoCo and the frozen tracker run on CPU.
+Set `RUN` to the existing run directory before using the example. For the
+other adapters use `describe(data, "pedal")`, `describe(data, "panel")`
+or `describe(data, "bag", grasp=event)`. The bag event has `kind` equal
+to `grasp` and `start_frame` from the source annotation.
 
-## Training contract
+The check verifies input digests, the initialization and both stage
+configurations. Launching training creates a timestamped directory under
+`policy/interaction/intermediate/native-course/`. Each stage stores its
+request, checkpoints, evaluation records and selection summary.
+Use `--resume` at a completed stage boundary with unchanged inputs.
+A partial stage is preserved for inspection. A fresh command creates a new run.
 
-- `dataset.py` verifies the current run, upstream manifests and sample hashes. Older datasets missing `replay.npz` require a new augmentation run. A partial dataset or failed reference cannot enter training.
-- `simulation.py` samples at 50 Hz with ten MuJoCo steps. The actor sees 41 motor positions and scaled velocities, projected vertical, scaled base angular velocity and pelvis height (89 entries). Each sorted top-level `object_*` body adds pelvis-relative XYZ in metres and the first two columns of its heading-relative rotation, flattened in row order. Each sorted object hinge or slide adds one signed position (rad or m). The bin plus free item and two hinges therefore yield 109 total state entries. The same layout is required throughout a run. No camera estimator is included.
-- The next goal combines commanded motor positions with the remaining state measured in constrained replay. Real transitions for the dynamics fit come from separate free-base simulation. BONES-SEED receives its native body history and goal window. The residual receives current state, next goal and 41 nominal targets. The hand order is left then right, six motors each. Followers remain mechanically coupled. Both the simulator and the imagined updates clip position commands to joint limits.
-- `learning.py` fits state increments from executed noisy targets. After the initial dynamics warmup, each update also minimizes discounted robot and object tracking error and a residual penalty through short predicted trajectories. The base stays frozen. Imagination holds the nominal command sequence from the sampled rollout fixed. The local model starts from scratch. This is a compact adaptation of [SuperMimic](https://arxiv.org/abs/2610.28480), without its distributed training infrastructure.
-- `policy/<route>/results/result.json` indexes the attempt, dataset digest, observation and motor order, and checkpoint. The attempt contains one `candidate.pt` (residual and dynamics weights plus metadata) and `metrics.jsonl`. A new invocation starts a new attempt. The pretrained tracker is required separately. Status `trained_unverified` indicates optimizer completion only. A full-length run or a low imagined loss does not establish contact success, balance, or transfer to hardware.
+## Refine and review
 
-## Evaluation boundary
+```bash
+python -m yanling train "$DATASET" --gpu 0 --refine
+# Set JOB to the directory printed after "Refinement".
+python -m yanling train "$DATASET" --gpu 0 --review "$JOB"
+```
 
-Split sources before augmentation. Measure free-base task success and per-phase failures independently of training losses. Compare the frozen prior, a robot-only residual and the full controller using matched starts. Camera-based state estimation needs calibration, time alignment, occlusion handling and independent validation. VLA and WAM training are future options. Both require synchronized robot-view images, language and executed actions from successful rollouts.
-
-### BONES motor parameters
-
-Use `Video2Sim.simulation.boneseed.boneseed_motors(joint_names)` for both
-tracking and learning with BONES-SEED. Pass the actual actuator joint order.
-The helper rejects missing or duplicated joints. Apply the model's control
-limits after the controller effort limits. The generic G1 profile has different
-ankle, waist and wrist settings. O6 control is configured separately.
-
-### Paired motor replay
-
-The default `boneseed` profile retains the previous simulation gains. Select
-`Boneseed(bundle, motor_profile="native_pd")` for policies trained with the
-compiled BONES-SEED 100K hip pitch and wrist pitch/yaw gains. Record the profile
-with the checkpoint and use it for both inference simulation and independent
-motor replay. This option keeps effort caps, inertias, foot geometry and O6
-controls unchanged. It does not establish hardware compatibility. Test each
-task separately before switching profiles.
+Refinement uses the latest run's validated foundation actor. It prints
+the selected controller path under `bound-validation/<timestamp>/selected.pt`.
+Pass the refinement job directory to review. Keep its original paths intact
+so that review can verify the parent, inputs and candidate checkpoints.

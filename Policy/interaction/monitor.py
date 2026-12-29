@@ -14,28 +14,21 @@ from Text2Video.artifacts import sha256, write_json
 def summarize(task, report):
     if report["references"] != 51:
         raise ValueError("Expected all 51 references")
-    if task == "pedal":
-        rows = report["clips"]
-        hits = sum(r["opened_after_contact"] and not r["tracking_terminated"] for r in rows)
-        return {
-            "opens": report["opened_after_contact"],
-            "terminated": report["tracking_terminated"],
-            "open_and_finish": hits,
-            "peak_over_one": sum(r["lid_peak_rad"] > 1 for r in rows),
-            "score": [hits, -report["tracking_terminated"], report["right_foot_contacted_pedal"]],
-        }
+    if task != "paper":
+        raise ValueError("Expected a disposal report")
     rows = report["trials"]
     opens = sum(r["lid_opened_by_right_foot"] for r in rows)
     stand = sum(not r["fell"] and r["final_stable_frames"] >= 15 for r in rows)
-    both = sum(r["paper_deposit_success"] and r["success"] for r in rows)
-    palm, deposit = report["successful"], report["paper_deposit_success_count"]
+    aligned = [r.get("aligned_and_stable", r["success"]) for r in rows]
+    both = sum(r["paper_deposit_success"] and a for r, a in zip(rows, aligned, strict=True))
+    palm, deposit = sum(aligned), report["paper_deposit_success_count"]
     return {
         "opens": opens,
         "aligned_and_stable": palm,
         "deposit_and_stable": deposit,
         "both": both,
         "stand": stand,
-        "score": [palm, both, deposit, stand, opens],
+        "score": [deposit],
     }
 
 
@@ -49,28 +42,59 @@ def link(src, dest):
 def evaluate(task, run, checkpoint, data, dest, stress=False):
     dest.mkdir(parents=True, exist_ok=True)
     output = dest / "evaluation.json"
-    args = [
-        sys.executable,
-        "-m",
-        "Policy.interaction.evaluate_" + task,
-        "--checkpoint",
-        str(checkpoint),
-        "--data",
-        str(data),
-        "--output",
-        str(output if task == "pedal" else dest),
-    ]
-    if task == "paper":
-        args += ["--report-only"]
+    if task in ("jug", "bag", "panel"):
+        args = [
+            sys.executable,
+            "-m",
+            "Policy.interaction.evaluate_manipulation",
+            task,
+            str(run),
+            str(checkpoint),
+            str(dest),
+            "--validation",
+        ]
+    elif task == "paper":
+        args = [
+            sys.executable,
+            "-m",
+            "Policy.interaction.evaluate_paper",
+            "--checkpoint",
+            str(checkpoint),
+            "--data",
+            str(data),
+            "--output",
+            str(dest),
+            "--report-only",
+        ]
         if stress:
             args += ["--perturbed"]
-    elif stress:
-        args += ["--bin-offset", "0.015", "-0.010", "0.035"]
+    else:
+        raise ValueError("Unknown validation adapter")
     for attempt in range(2):
         try:
             with (dest / f"eval-{attempt}.log").open("w") as log:
                 subprocess.run(args, stdout=log, stderr=subprocess.STDOUT, timeout=900, check=True)
             result = json.loads(output.read_text())
+            if task in ("jug", "bag", "panel"):
+                from .conditions import validation_cases
+
+                rows = result["trials"]
+                if (
+                    [r["name"] for r in rows] != [c.name for c in validation_cases()]
+                    or result["sha256"] != sha256(checkpoint)
+                    or result["mode"] != "validation"
+                ):
+                    raise ValueError("Incomplete manipulation review")
+                passed = sum(r["passed"] for r in rows)
+                goals = sum(r["goal"] for r in rows)
+                return {
+                    "iteration": result["iteration"],
+                    "sha256": result["sha256"],
+                    "passed": passed,
+                    "total": len(rows),
+                    "goals": goals,
+                    "score": [passed, goals, -sum(len(r["veto"]) for r in rows)],
+                }
             return {
                 "iteration": result["iteration"],
                 "sha256": sha256(checkpoint),
@@ -84,19 +108,23 @@ def evaluate(task, run, checkpoint, data, dest, stress=False):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("task", choices=["pedal", "paper"])
+    p.add_argument("task", choices=["paper", "jug", "bag", "panel"])
     p.add_argument("--course", action="store_true")
     p.add_argument("run", type=Path)
     p.add_argument("data", type=Path)
     a = p.parse_args()
     run = a.run.resolve()
+    from .course import BOUNDARY, END
+
+    foundation = run.name == "foundation"
+    last = BOUNDARY if foundation else END
     folder = run / "training"
     state = run / "panel.json"
     status = json.loads(state.read_text()) if state.exists() else {"rows": [], "best": None}
     seen = {row["iteration"] for row in status["rows"]}
     from .reward_curriculum import RewardCurriculum
 
-    curriculum = RewardCurriculum()
+    curriculum = RewardCurriculum(a.task)
     if a.course:
         for step in sorted(seen):
             curriculum.update(
@@ -107,7 +135,12 @@ def main():
             f for f in folder.glob("ckpt_[0-9]*.pt") if int(f.stem.split("_")[1]) not in seen
         )
         if not pending:
-            if (run.parent / (run.name + ".exit")).exists() or 24000 in seen:
+            if last in seen:
+                break
+            if (run.parent / (run.name + ".exit")).exists():
+                # A last checkpoint may have appeared between glob and exit.
+                if (folder / f"ckpt_{last:07d}.pt").exists():
+                    continue
                 break
             time.sleep(10)
             continue
@@ -120,21 +153,7 @@ def main():
         entry = evaluate(a.task, run, snapshot, a.data, path)
         if a.course:
             feedback = curriculum.update(json.loads((path / "evaluation.json").read_text()))
-            rates = feedback["rates"]
-            # Promote only after opening and stability meet the target.
-            if rates["press"] < 0.85 or rates["balance"] < 0.85:
-                stage = "press_and_recover"
-                weights = [1.0, 1.4, 0.6, 1.2]
-            elif entry["aligned_and_stable"] < 41:
-                stage = "reach_and_release"
-                weights = [1.0, 1.0, 1.5, 1.1]
-            else:
-                stage = "joint"
-                weights = list(feedback["weights"].values())
-            entry["next_phase"] = stage
-            feedback["weights"] = dict(
-                zip(("grasp", "press", "deposit", "balance"), weights, strict=True)
-            )
+            entry["next_phase"] = feedback["focus"]
             write_json(folder / "reward_feedback.json", feedback)
             write_json(path / "next_phase.json", feedback)
         if entry["iteration"] != iteration:
@@ -142,18 +161,25 @@ def main():
         if not status["best"] or entry["score"] > status["best"]["score"]:
             link(snapshot, run / "best.pt")
             status["best"] = entry
-        if iteration == 24000:
+        if run.name == "continuation":
+            candidates = run / "candidates"
+            candidates.mkdir(exist_ok=True)
+            link(snapshot, candidates / f"{iteration}.pt")
+        if iteration == last:
             link(snapshot, run / "final.pt")
         print(entry, flush=True)
         status["rows"].append(entry)
         write_json(state, status)
         snapshot.unlink()
         seen.add(iteration)
-    if 24000 not in seen:
+    if last not in seen:
         raise RuntimeError("Training stopped before the fixed budget")
-    planned = range(21500, 24001, 500) if a.course else range(1000, 24001, 1000)
+    planned = range(1000, last + 1, 1000)
+    if run.name == "continuation" or (a.course and not foundation):
+        planned = range(21500 if run.name == "continuation" else 500, 24001, 500)
     status["missing"] = sorted(set(planned) - seen)
-    status["stress"] = evaluate(a.task, run, run / "final.pt", a.data, run / "stress", True)
+    if not foundation and a.task == "paper":
+        status["stress"] = evaluate(a.task, run, run / "final.pt", a.data, run / "stress", True)
     write_json(state, status)
 
 

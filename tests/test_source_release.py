@@ -22,6 +22,24 @@ class ReleaseTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "changed content"):
                 validate(root, file.name, digest)
 
+    def test_reject_private_material(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp).resolve()
+            value = b"x" * 32
+            for name, data in [
+                ("auth.json", b"{}"),
+                ("operation.json", b"{}"),
+                ("sample.py", b'api_key = "' + value + b'"'),
+                ("config.json", b'{"access_key_secret": "' + value + b'"}'),
+                ("sample.md", b"https://example.org/file?signature=" + value),
+                ("header.txt", b"Bearer " + value),
+                ("doc.md", b"LTAI" + value),
+            ]:
+                with self.subTest(name=name):
+                    (root / name).write_bytes(data)
+                    with self.assertRaises(ValueError):
+                        validate(root, name, hashlib.sha256(data).hexdigest())
+
     def test_reject_populated_example(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp).resolve()

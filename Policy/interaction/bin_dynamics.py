@@ -2,22 +2,16 @@
 
 from dataclasses import dataclass
 from pathlib import Path
-from unittest.mock import patch
 
 import mujoco
 import numpy as np
 import torch
-from mjlab.entity import EntityCfg
-from mjlab.envs import ManagerBasedRlEnv
-from mjlab.utils.torch import configure_torch_backends
-from supermimic.data import recorder
 from supermimic.data.motion_convert import G1_JOINT_NAMES
 from supermimic.envs.mdp.commands import (
     MultiClipMotionCommand,
     MultiClipMotionCommandCfg,
 )
 from supermimic.envs.state_io import StateIO
-from supermimic.envs.tracking_env_cfg import make_env_cfg
 from supermimic.kinematics.rotations import heading_quat, quat_apply_inverse, quat_mul
 from supermimic.training import loop
 from supermimic.world_model.dynamics import DynamicsMLP
@@ -109,24 +103,6 @@ class BinCommandCfg(MultiClipMotionCommandCfg):
         return BinCommand(self, env)
 
 
-def make_bin_env(args, device, *, command_cfg=BinCommandCfg, rewards=None):
-    configure_torch_backends()
-    cfg = make_env_cfg(args)
-    cfg.commands["motion"] = command_cfg(**vars(cfg.commands["motion"]))
-    if rewards:
-        cfg.rewards.update(rewards)
-    asset = Path(args.npz_files[0]).parent / "bin.xml"
-    cfg.scene.entities["bin"] = EntityCfg(spec_fn=lambda: mujoco.MjSpec.from_file(str(asset)))
-    # Extra solver storage for foot/pedal and robot/bin contacts.
-    cfg.sim.nconmax = 80
-    cfg.sim.njmax = 512
-    with (
-        patch.object(recorder, "STATE_DIM", STATE_DIM),
-        patch.object(recorder, "StateIO", BinStateIO),
-    ):
-        return ManagerBasedRlEnv(cfg, device=device)
-
-
 def bin_features(state):
     heading = heading_quat(state[..., 3:7])
     relative = quat_apply_inverse(heading, state[..., 71:74] - state[..., :3])
@@ -188,9 +164,23 @@ class PedalTrainer(loop.Trainer):
     def save(self, name="ckpt_latest.pt"):
         if not self.is_main:
             return
+        from .numerics import verify_weights
+
+        verify_weights((self.wm, self.policy, self.critic))
         pending = f".{name}.pending"
         super().save(pending)
         (self.log_dir / pending).replace(self.log_dir / name)
+        # Preserve periodic recovery points when investigating a numerical failure.
+        if (
+            name.startswith("ckpt_0")
+            and self.iteration % 2000 == 0
+            and self.log_dir.parent.name != "foundation"
+        ):
+            from .monitor import link
+
+            snapshots = self.log_dir.parent / "snapshots"
+            snapshots.mkdir(exist_ok=True)
+            link(self.log_dir / name, snapshots / name)
         for old in sorted(self.log_dir.glob("ckpt_[0-9]*.pt"))[:-2]:
             old.unlink()
 

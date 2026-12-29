@@ -5,6 +5,10 @@ from .pipeline import execute
 
 
 def main():
+    if sys.argv[1:2] == ["train"]:
+        from Policy.__main__ import main as train
+
+        return train(sys.argv[2:])
     if sys.argv[1:2] == ["retarget"]:
         from .retarget import main as retarget
 
@@ -25,8 +29,8 @@ def main():
 
         return review(sys.argv[2:])
     parser = argparse.ArgumentParser(
-        epilog="Use the review subcommand to refit a scene or native to train on paired motor data.",
-        description="YanLing: text -> human video -> G1 reference replay -> verified augmentation"
+        epilog="Use review to refit a scene. Use train DATASET --check to verify native joint learning inputs.",
+        description="YanLing: text -> human video -> G1 reference replay -> verified augmentation",
     )
     parser.add_argument("--prompt")
     parser.add_argument("--task-name")
@@ -48,13 +52,7 @@ def main():
     )
     parser.add_argument("--augment-count", type=int)
     parser.add_argument("--augment-seed", type=int)
-    parser.add_argument("--train-episodes", type=int, help="Train on one accepted dataset")
     args = vars(parser.parse_args())
-    episodes = args.pop("train_episodes")
-    if episodes is not None and (
-        episodes < 1 or args["route"] == "all" or args["stop_after"] in ("video", "simulation")
-    ):
-        parser.error("Training needs a positive episode count and one augmentation route")
     route = args.pop("route")
     args["routes"] = None if route in (None, "auto", "all") else [route]
     args["automatic"] = None if route is None and args["resume"] else route in (None, "auto")
@@ -62,27 +60,6 @@ def main():
         args["stop_after"] = "augmentation"
     run, state = execute(**args)
     print(f"{state['status']} {run / 'README.md'}")
-    if episodes is not None:
-        datasets = [
-            run / entry["report"]
-            for stage, entry in state["stages"].items()
-            if stage.startswith("data-augment/")
-            and entry["status"] == "dataset_ready"
-            and stage.split("/")[1] in state["request"]["routes"]
-        ]
-        if (
-            len(datasets) != 1
-            or state["status"] != "complete"
-            or state["requested_through"] != "data-augment"
-        ):
-            parser.error("Training requires exactly one complete, verified augmentation dataset")
-        from Policy.__main__ import main as train
-
-        train([str(datasets[0]), "--episodes", str(episodes)])
-        print(
-            "trained_unverified",
-            run / "policy" / datasets[0].parent.parent.name / "results/result.json",
-        )
     return 0 if state["status"] in {"complete", "partial"} else 2
 
 

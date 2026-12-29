@@ -9,11 +9,17 @@ ROOT = Path(__file__).resolve().parents[1]
 INVENTORY = "release/source.sha256"
 SECRET = re.compile(
     r"-----BEGIN [A-Z ]*PRIVATE KEY-----|(?:sk-|hf_|ghp_|github_pat_)[\w-]{20,}"
-    r"|AKIA[A-Z0-9]{16}|https?://[^/\s]+:[^/\s]+@"
+    r"|(?:AKIA|ASIA)[A-Z0-9]{16}|LTAI[A-Za-z0-9]{12,}|AIza[\w-]{30,}"
+    r"|(?i:bearer[ \t]+[\w./+=-]{18,})"
+    r"|(?i:[?&](?:token|api_key|signature|x-(?:oss|amz|goog)-(?:credential|signature))=[\w/%.-]{12,})"
+    r"""|(?i:(?:api[_-]?key|access[_-]?key[_-]?secret|auth[_-]?token)["']?[ \t]*[:=][ \t]*["'][\w+./=-]{12,}["'])"""
+    r"|https?://[^/\s]+:[^/\s]+@"
     r"|/(?:data\d+|home|root|mnt)/[\w.-]+/"
 )
 
 
+ICONS = {f"assets/links/{name}.svg" for name in ("arxiv", "bibtex", "docs", "paper", "project")}
+SHOWREEL = {"assets/gallery/open-bridge.mp4", "assets/gallery/open-bridge-poster.jpg"}
 MEDIA = {f"assets/gallery/{name}.gif" for name in ("push", "lift", "drop", "fridge", "hardware")}
 
 
@@ -26,11 +32,13 @@ def validate(root, name, expected):
         or "\\" in name
         or not re.fullmatch(r"[A-Za-z0-9_./-]+", name)
         or any(part.startswith(".") for part in path.parts if part != ".gitignore")
+        or path.name.lower()
+        in {"auth.json", "credentials.json", "secrets.json", "operation.json", "operation.txt"}
         or (name != "checkpoints/README.md" and path.parts[0] == "checkpoints")
         or set(path.parts) & {"technical_report", "results", "experiments", "showcase"}
     ):
         raise ValueError(f"Not a release path: {name}")
-    if name not in MEDIA | {
+    if name not in MEDIA | ICONS | SHOWREEL | {
         ".gitignore",
         "config/api.env.example",
         "assets/yanling.svg",
@@ -48,12 +56,20 @@ def validate(root, name, expected):
     }:
         raise ValueError(f"Unexpected file type: {name}")
     src = root / path
-    limit = (10 if name in MEDIA else 1) * 1024**2
+    limit = (10 if name in MEDIA | SHOWREEL else 1) * 1024**2
     if src.resolve(strict=True) != src or not src.is_file() or src.stat().st_size > limit:
         raise ValueError(f"Not a regular source file: {name}")
     data = src.read_bytes()
     if hashlib.sha256(data).hexdigest() != expected:
         raise ValueError(f"Review changed content before updating the inventory: {name}")
+    if name in SHOWREEL:
+        if name.endswith(".mp4"):
+            valid = data[4:8] == b"ftyp"
+        else:
+            valid = data.startswith(b"\xff\xd8") and data.endswith(b"\xff\xd9")
+        if not valid:
+            raise ValueError(f"Invalid gallery media: {name}")
+        return data
     if name in MEDIA:
         if not data.startswith((b"GIF87a", b"GIF89a")) or not data.endswith(b";"):
             raise ValueError(f"Expected a gallery GIF: {name}")
@@ -64,7 +80,10 @@ def validate(root, name, expected):
     if name == "config/api.env.example":
         for line in text.splitlines():
             key, _, value = line.partition("=")
-            if key.endswith(("_KEY", "_SECRET", "_TOKEN")) and value.strip():
+            if (
+                key.strip().upper().endswith(("_KEY", "_SECRET", "_TOKEN", "_PASSWORD"))
+                and value.strip()
+            ):
                 raise ValueError(f"Credential in example: {key}")
     return data
 

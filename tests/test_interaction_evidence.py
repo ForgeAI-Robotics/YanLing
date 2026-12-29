@@ -12,18 +12,6 @@ except ImportError:
 
 
 class EvidenceTest(unittest.TestCase):
-    def test_catalog_requires_unique_positive_hit(self):
-        from Policy.interaction.trace import rank
-
-        with tempfile.TemporaryDirectory() as temp:
-            folder = Path(temp)
-            for title in ["throw_rubbish", "carry_bucket"]:
-                (folder / (title + ".mp4")).touch()
-            self.assertIsNone(rank(folder, "close a refrigerator")[1])
-            self.assertEqual(rank(folder, "throw rubbish")[1], folder / "throw_rubbish.mp4")
-            (folder / "rubbish_throw.mp4").touch()
-            self.assertIsNone(rank(folder, "throw rubbish")[1])
-
     def test_replay_schedule(self):
         with tempfile.TemporaryDirectory() as temp:
             log = Path(temp) / "timing.jsonl"

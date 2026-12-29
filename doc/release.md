@@ -12,7 +12,7 @@ wheel and a hardware deployment package are outside this distribution.
 | Interaction animation | Planning, motion fitting and contact checks | [Model registry](text-to-video/models.md), upstream HOIfHLI runtime, body models, hand weights and GPU environment |
 | Video2Sim | Input adapters, reconstruction, retargeting and replay | [Simulation resources](video-to-sim/models-and-api.md), including the compatible UMR runtime, licensed G1/O6 assets and model exports |
 | DataAugment | Approach planning and replay checks | Accepted scene and reference. Review outputs alone do not establish motor feasibility |
-| Policy | Paired motor fitting and native training interfaces | [BONES-SEED runtime](native-policy.md), matching controller and weights, CUDA, scene and verified pairs |
+| Policy | Demonstration preparation and object-conditioned joint learning | [BONES-SEED runtime](native-policy.md), CUDA, weights and [verified reference data](policy.md) |
 
 ## Reproduction limits
 
@@ -22,8 +22,8 @@ A generic SMPL-X installation does not provide its four retargeting modules.
 The simulation version list records tested versions, not a complete installer.
 The standalone [chair pilot](video2policy.md) requires a matching calibrated
 scene. Its calibration file contains numerical settings, not a reconstruction.
-The private cache used to validate it is absent. Pedal and jug training need
-existing paired banks. Do not infer hardware readiness from a replay.
+The private cache used to validate it is absent. Training consumes a prepared scene and motion bundle.
+The public adapters share a learning procedure and require compatible scene topology. Do not infer hardware readiness from a replay.
 
 ## Resources and privacy
 

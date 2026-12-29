@@ -13,6 +13,7 @@
 | [Video2Sim](video-to-sim/README.md) | Source adapters, contact extraction, G1 retargeting and physical replay |
 | [Video2Sim resources](video-to-sim/models-and-api.md) | Model, robot asset and scene director setup |
 | [Policy](policy.md) | Verified dataset loading, object-conditioned control and training |
-| [Video2Policy](video2policy.md) | Automatic motor demonstration generation and independent pilot replay |
-| [Native SuperMimic](native-policy.md) | Paired motor banks, joint training, adaptive learning rate and independent evaluation |
+| [Video2Policy](video2policy.md) | Motor demonstration generation and independent replay |
+| [Native SuperMimic](native-policy.md) | Training environment, external models and reproducibility |
+| [Interaction control](interaction-policy.md) | Joint updates, residual refinement and frozen evaluation |
 | [Verification](development/verification.md) | Run audits, release checks and known limits |

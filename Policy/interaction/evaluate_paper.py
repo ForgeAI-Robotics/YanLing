@@ -98,7 +98,11 @@ def evaluate(
     blocked=False,
     continuous=False,
     hinge_ages=None,
+    mask_objects=False,
+    paired_reset=False,
 ):
+    if paired_reset and not perturbed:
+        raise ValueError("Paired reset requires physical perturbations")
     delay = None
     if hinge_ages is not None:
         import json
@@ -116,10 +120,13 @@ def evaluate(
     measure_support_slip = measure_support_slip or bool(saved["config"].get("support_slip_weight"))
     config = PolicyCfg(**saved["config"]["policy"])
     geometry = pedal_geometry(data / "bin.xml")
-    policy = PaperPolicy(
-        config, geometry, compact_objects=saved["config"].get("compact_objects", False)
-    )
-    policy.mask_actor = saved["config"].get("mask_actor", False)
+    actor = PaperPolicy
+    if "correction.0.weight" in saved["policy"]:
+        from .contact_control import ContactPaperActor
+
+        actor = ContactPaperActor
+    policy = actor(config, geometry, compact_objects=saved["config"].get("compact_objects", False))
+    policy.mask_actor = mask_objects or saved["config"].get("mask_actor", False)
     policy.correct_grasp = saved["config"].get("correct_grasp", False)
     policy.stable_task = stable_task
     if saved["config"].get("palm_alignment"):
@@ -135,6 +142,8 @@ def evaluate(
         policy.add_pedal_baseline(config, geometry, saved["config"]["tracking_body_residual"])
     if saved["config"].get("anchor_checkpoint"):
         policy.add_frozen_anchor(config, geometry)
+    if "residual_bounds" in saved["policy"]:
+        policy.enable_schedule()
     policy.load_state_dict(saved["policy"])
     policy.to(device).eval()
     policy.use_reference_residual = saved["config"].get("reference_residual", False)
@@ -158,7 +167,7 @@ def evaluate(
         evaluation=True,
         blocked=blocked,
         body_perturbations=perturbed,
-        carry_reset_with_palm=stable_task,
+        carry_reset_with_palm=stable_task or paired_reset,
     )
     output.mkdir(parents=True, exist_ok=True)
     try:
@@ -217,6 +226,8 @@ def evaluate(
             action = policy.act_for_frame(
                 obs["policy"], obs["goal"], measured, frame, wrist_pose=wrist
             )
+            if hasattr(policy, "record_feedback"):
+                policy.record_feedback(active)
             if continuous:
                 action = gate.filter(action, measured[:, 79], ~cmd.grasp[cmd.next_frame[frame]])
             obs, _, term, timeout, _ = env.step(action)
@@ -283,11 +294,13 @@ def evaluate(
                 break
         aligned = palm_release.aligned()
         opened_and_aligned = aligned & palm_release.preceded_by_pedal
-        success = opened_and_aligned & (stable >= 15) & ~failed
+        aligned_and_stable = opened_and_aligned & (stable >= 15) & ~failed
         paper_deposit_success = (
             (grip_count >= 3) & pressed & released & (rest >= 15) & (stable >= 15) & ~failed
         )
+        success = paper_deposit_success
         columns = {
+            "aligned_and_stable": aligned_and_stable,
             "release_withheld": gate.waited,
             "grasp_frames": grip_count,
             "lid_opened_by_right_foot": pressed,
@@ -353,7 +366,9 @@ def evaluate(
             "references": count,
             "successful": int(success.sum()),
             "perturbed": perturbed,
-            "success_criterion": "pedal_open_then_palm_release_over_bin_and_terminal_stand",
+            "carry_reset_with_palm": stable_task or paired_reset,
+            "mask_objects": mask_objects,
+            "success_criterion": "grip_pedal_open_release_settled_deposit_and_terminal_stand",
             "hand_opening_count": int(palm_release.detected.sum()),
             "palm_release_aligned_count": int(aligned.sum()),
             "opened_and_aligned_release_count": int(opened_and_aligned.sum()),
@@ -374,6 +389,8 @@ def evaluate(
             report.update(visibility_summary(ego_counts.sum(0).tolist()))
             for row, counts in zip(rows, ego_counts.tolist(), strict=True):
                 row.update(visibility_summary(counts))
+        if hasattr(policy, "feedback_metrics"):
+            report["feedback"] = policy.feedback_metrics()
         write_json(output / "evaluation.json", report)
         if not report_only:
             sim = env.sim
@@ -389,7 +406,7 @@ def evaluate(
             model_path = output / "scene.mjb"
             mujoco.mj_saveModel(sim.mj_model, str(model_path))
         print(
-            f"Checkpoint {iteration}: pedal, palm release over bin, and stand {int(success.sum())}/{count}",
+            f"Checkpoint {iteration}: physical deposit and stand {int(success.sum())}/{count}",
             flush=True,
         )
     finally:
@@ -408,4 +425,6 @@ if __name__ == "__main__":
     parser.add_argument("--blocked", action="store_true")
     parser.add_argument("--continuous", action="store_true")
     parser.add_argument("--hinge-ages", type=Path)
+    parser.add_argument("--paired-reset", action="store_true")
+    parser.add_argument("--mask-objects", action="store_true")
     evaluate(**vars(parser.parse_args()))

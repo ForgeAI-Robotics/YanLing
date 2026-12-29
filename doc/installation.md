@@ -9,7 +9,7 @@ interpreter. The review lock does not install GPU inference libraries.
 | Local video import | Python, FFmpeg and ffprobe | [Offline import check](development/verification.md#smoke-test-and-run-audit) |
 | Animation | [HOIfHLI runtime and model registry](text-to-video/models.md) | Set `YANLING_HOI_PYTHON` to its interpreter |
 | Reconstruction | [GPU setup and UMR builder](video-to-sim/models-and-api.md) | `python scripts/check_runtime.py video` |
-| Paired training | [Native runtime](native-policy.md), BONES-SEED, CUDA and MuJoCo Warp | `python -m yanling native check chair "$BANK"` |
+| Policy learning | [Native runtime](native-policy.md), BONES-SEED, CUDA and MuJoCo Warp | `python -m yanling train "$DATASET" --check` |
 
 Copy configuration values from [the environment template](../config/api.env.example)
 into your own shell only for the services you plan to use. No cloud access is

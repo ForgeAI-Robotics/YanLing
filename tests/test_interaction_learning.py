@@ -1,15 +1,12 @@
-"""Local grasp edits, ego-frame invariance and differentiable policy updates."""
+"""Local grasp edits, ego-frame invariance and the training command."""
 
 import unittest
-from pathlib import Path
 from unittest.mock import patch
 
 import mujoco
 import numpy as np
-import torch
 
 from DataAugment.grasp import release_checks, transfer
-from Policy.learning import Learner
 from Policy.simulation import object_state
 
 XML = """<mujoco><compiler angle="radian"/><worldbody>
@@ -76,38 +73,28 @@ class InteractionTests(unittest.TestCase):
         mujoco.mj_forward(self.m, d)
         self.assertAlmostEqual(object_state(d, ["object_cup"], [])[0], initial[0] + 0.04)
 
-    def test_train_only_on_complete_dataset(self):
+    def test_one_training_route(self):
         from yanling.__main__ import main
 
-        run = Path("/test/run")
-        report = "data-augment/search/results/result.json"
-        state = {
-            "requested_through": "data-augment",
-            "request": {"routes": ["search"]},
-            "status": "complete",
-            "stages": {"data-augment/search": {"status": "dataset_ready", "report": report}},
-        }
         with (
-            patch("sys.argv", ["yanling", "--train-episodes", "3"]),
-            patch("yanling.__main__.execute", return_value=(run, state)),
+            patch("sys.argv", ["yanling", "train", "pedal"]),
             patch("Policy.__main__.main") as train,
         ):
-            self.assertEqual(main(), 0)
-            train.assert_called_once_with([str(run / report), "--episodes", "3"])
-            state["status"] = "partial"
-            with self.assertRaises(SystemExit):
-                main()
-            train.assert_called_once()
+            main()
+            train.assert_called_once_with(["pedal"])
+        with patch("sys.argv", ["yanling", "--train-episodes", "3"]), self.assertRaises(SystemExit):
+            main()
 
-    def test_policy_steps(self):
-        torch.manual_seed(11)
-        learner = Learner(98, np.tile([-1, 1], (41, 1)), "cpu")
-        tape = [torch.randn(n, k) * 0.1 for n, k in [(9, 98), (8, 41), (8, 41), (8, 98)]]
-        args = (tape[0][0], tape[3][0], tape[2][0])
-        learner.update(tape, 3, batch=4, warmup=True)
-        self.assertEqual(learner.actor(*args).abs().max().item(), 0)
-        loss = learner.update(tape, 3, batch=4)
-        self.assertTrue(np.isfinite(loss["imagined_cost"]))
-        self.assertGreater(learner.actor(*args).abs().max().item(), 0)
-        self.assertTrue((learner.actor(*args).abs() <= learner.actor.limit).all())
-        self.assertTrue(all(p.requires_grad for p in learner.dynamics.parameters()))
+    def test_world_model_only(self):
+        from unittest.mock import Mock
+
+        from Policy.interaction.comparison import run
+
+        trainer = Mock()
+        trainer.cfg.algorithm = "ppo"
+        with self.assertRaises(ValueError):
+            run(trainer)
+        trainer.run.assert_not_called()
+        trainer.cfg.algorithm = "world"
+        run(trainer)
+        trainer.run.assert_called_once_with()

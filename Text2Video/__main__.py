@@ -69,10 +69,6 @@ def execute(
             if provider not in providers:
                 raise ValueError(f"Unknown video provider: {provider}")
             selected = providers[provider]
-            if provider == "wan" and selected["provider"] == "dashscope-wan":
-                from .settings import local_wan_settings
-
-                selected = local_wan_settings(selected)
             source, metadata = generate(prompt, selected, output)
             missing = "no_media"
         else:

@@ -1,1 +1,1 @@
-"""Paired motor curriculum and joint BONES-SEED optimization."""
+"""Paired demonstration tools and motor bank verification."""

@@ -17,7 +17,6 @@ from mjlab.managers.observation_manager import ObservationTermCfg
 from mjlab.managers.reward_manager import RewardTermCfg
 from mjlab.managers.scene_entity_config import SceneEntityCfg
 from mjlab.utils.torch import configure_torch_backends
-from supermimic.data import recorder
 from supermimic.data.motion_convert import G1_JOINT_NAMES
 from supermimic.envs.actions import NoisyJointPositionAction, NoisyJointPositionActionCfg
 from supermimic.envs.sim_context import SimContext
@@ -290,7 +289,10 @@ def build_env(
     carry_reset_with_palm=False,
     pedal_reset_fraction=0.0,
     release_reset_fraction=0.0,
+    adapter=None,
 ):
+    from supermimic.data import recorder
+
     configure_torch_backends()
     cfg = make_env_cfg(args)
     cfg.rewards["action_rate_l2"].weight = action_rate_weight
@@ -327,11 +329,16 @@ def build_env(
     # mjlab's stock G1 collision editor disables unnamed geoms by default.
     # O6 fingertip collision geoms in the source asset are unnamed.
     robot.collisions = tuple(replace(term, disable_other_geoms=False) for term in robot.collisions)
+    servo = (
+        adapter.meta["servo"]
+        if adapter is not None
+        else {"kp": 4.0, "kd": 0.10, "effort_limit_nm": 0.76}
+    )
     hand_actuator = BuiltinPositionActuatorCfg(
         target_names_expr=MOTORS,
-        stiffness=4.0,
-        damping=0.10,
-        effort_limit=0.76,
+        stiffness=servo["kp"],
+        damping=servo["kd"],
+        effort_limit=servo["effort_limit_nm"],
         armature=0.01,
     )
     robot.articulation = replace(
@@ -347,8 +354,10 @@ def build_env(
             spec.joint("lid_hinge").range[1] = 0.03
         return spec
 
-    for kind in ("bin", "paper"):
+    for kind in ("bin", "paper") if adapter is None else ("target",):
         cfg.scene.entities[kind] = EntityCfg(spec_fn=lambda kind=kind: component(kind))
+    if adapter is not None:
+        adapter.configure(cfg, args, evaluation)
     action = cfg.actions["joint_pos"]
     cfg.actions["joint_pos"] = OrderedActionCfg(
         **{
@@ -373,7 +382,7 @@ def build_env(
     cfg.sim.njmax = 1024
     with (
         patch.object(recorder, "STATE_DIM", STATE_DIM),
-        patch.object(recorder, "StateIO", PaperStateIO),
+        patch.object(recorder, "StateIO", PaperStateIO if adapter is None else adapter.state_io),
         patch.object(recorder, "SimContext", BodySimContext),
     ):
         env = ManagerBasedRlEnv(cfg, device=device)

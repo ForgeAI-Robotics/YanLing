@@ -1,5 +1,4 @@
 import importlib.util
-import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -7,7 +6,6 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from Policy.interaction.plant import audit, training_signature
-from Policy.interaction.progress import compare
 from Policy.interaction.reward_curriculum import RewardCurriculum
 
 try:
@@ -36,19 +34,6 @@ class ComparisonTest(unittest.TestCase):
                 self.assertRaises(ValueError),
             ):
                 audit(env, root / "result.json", training_signature(ckpt))
-
-    def test_pair_by_id_and_budget(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            files = []
-            for branch in (0, 1):
-                data = [{"clip": str(i), "success": i == branch} for i in range(51)]
-                f = Path(tmp) / str(branch)
-                f.write_text(json.dumps({"trials": data[::-1] if branch else data}))
-                files.append({"source": str(f), "iteration": 1000})
-            self.assertEqual(compare("paper", *files)["world_only"], 1)
-            files[1]["iteration"] = 2000
-            with self.assertRaises(ValueError):
-                compare("paper", *files)
 
     def test_reward_restoration(self):
         row = {

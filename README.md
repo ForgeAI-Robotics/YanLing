@@ -93,8 +93,10 @@ python -m yanling --prompt "Push the chair under the desk with both hands." --gp
 1. **[Text2Video](doc/text-to-video/README.md)** searches for a demonstration,
    requests a video from a provider or synthesizes a 4D human–object interaction.
    Partial video can constrain visible motion during synthesis.
-2. **[Video2Sim](doc/video-to-sim/README.md)** reconstructs the scene, estimates
-   body and finger motion, and fits G1 contacts to moving object parts.
+2. **[Video2Sim](doc/video-to-sim/README.md)** reuses registered objects and their
+   motion tracks. For a new object, Astra proposes links, joints and contacts.
+   Landmark fitting and held-out image checks guide registration before
+   G1 body and hand motion are fitted to the moving surfaces.
 3. **[DataAugment](doc/pipeline.md)** varies footsteps and initial stance.
    Kinematic reviews and motor-verified datasets have different acceptance criteria.
 
@@ -103,15 +105,24 @@ may send prompts and sampled frames to a provider. Use authorized footage.
 
 ## Policy Learning
 
-A paired demonstration set contains a normal execution and a recovery from
-the same layout. A frozen BONES-SEED tracker supplies body targets. A residual
-policy refines 29 body and 12 hand commands using object feedback. Training
-alternates dynamics fitting with policy updates through imagined interactions.
+YanLing extends SuperMimic with object state and hand targets. A BONES-SEED
+initialization drives 29 G1 body motors and bounded corrections to 12 O6
+hand targets. Simulation supplies transitions for the world model. The
+actor and critic learn through imagined interactions.
 
-- [Video2Policy](doc/video2policy.md) builds pairs for a calibrated chair scene.
-  The verified pilot reuses a matching reconstruction. New scenes require calibration.
-- [Native training](doc/native-policy.md) accepts verified chair, jug and pedal banks.
-  The latter two tasks require existing banks.
+[Contact refinement](doc/interaction-policy.md) freezes the learned actor,
+adds a contact-conditioned correction and compares controllers in repeated
+physical rollouts. The motion prior and learned correction remain separate.
+
+```bash
+source environment/native-policy.sh
+python -m yanling train "$DATASET" --check
+python -m yanling train "$DATASET" --gpu 0
+```
+
+Set `DATASET` to a prepared `policy.json` in a pipeline run.
+See [training inputs](doc/policy.md), [runtime setup](doc/native-policy.md)
+and [chair demonstration preparation](doc/video2policy.md).
 
 The release excludes raw footage, private reconstruction caches, robot meshes
 and model weights. [Dependencies and release scope](doc/release.md)

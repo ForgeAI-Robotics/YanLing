@@ -1,8 +1,7 @@
-"""Run one video through reconstruction, paired motor generation and a native pilot."""
+"""Build and verify a paired motor bank for a chair recording."""
 
 import argparse
 import json
-import os
 import subprocess
 from pathlib import Path
 
@@ -55,63 +54,6 @@ def check_video(video, source_path):
         "duration_to_last_frame": float(times[-1] - times[0]),
         "reference_sha256": sha256(source_path),
     }
-
-
-def native(args, log, device):
-    # Keep scalar MuJoCo and the CUDA/Warp training runtime in separate interpreters.
-    env = dict(os.environ, CUDA_VISIBLE_DEVICES=str(device))
-    with log.open("w") as out:
-        subprocess.run(
-            [
-                "bash",
-                "-c",
-                'source environment/native-policy.sh && exec python -u "$@"',
-                "native",
-                *map(str, args),
-            ],
-            cwd=ROOT,
-            env=env,
-            check=True,
-            stdout=out,
-            stderr=subprocess.STDOUT,
-        )
-
-
-def publish_diagnostic(run, evidence):
-    """Keep the kinematic flags separate from pilot completion and task success."""
-    evaluation = json.loads((run / evidence["evaluation"]).read_text())
-    checkpoint = run / evidence["checkpoint"]
-    if evaluation["sha256"] != sha256(checkpoint) or evaluation["hardware_approved"] is not False:
-        raise ValueError("Invalid diagnostic provenance")
-    evidence.update(
-        checkpoint_sha256=evaluation["sha256"],
-        evaluation_sha256=sha256(run / evidence["evaluation"]),
-        diagnostic_passed=all(evidence["passed"]),
-    )
-    write_json(run / "video2policy.json", evidence)
-    state = json.loads((run / "run.json").read_text())
-    state["video2policy"] = {
-        "status": evidence["status"],
-        "report": "video2policy.json",
-        "diagnostic_passed": evidence["diagnostic_passed"],
-        "hardware_approved": False,
-    }
-    write_json(run / "run.json", state)
-    lines = [
-        "# Video2Policy pilot",
-        "",
-        "See [the pilot summary](video2policy.json) for the model and bank paths.",
-        "The kinematic review and the motor pilot have separate approval criteria.",
-        "",
-        "| Trial | Passed | Veto |",
-        "|---|---|---|",
-    ]
-    for row in evaluation["rows"]:
-        label = "Blocked" if row["fault"] else "Normal"
-        reasons = ", ".join(row["veto"]) or ("None" if row["passed"] else "Task incomplete")
-        lines.append(f"| {label} | {row['passed']} | {reasons} |")
-    lines.extend(["", "No hardware approval.", ""])
-    (run / "README.md").write_text("\n".join(lines))
 
 
 def main(argv=None):
@@ -176,60 +118,5 @@ def main(argv=None):
     )
     summary = run / "video2policy.json"
     write_json(summary, evidence)
-    native(
-        [
-            "-m",
-            "yanling",
-            "native",
-            "pilot",
-            "chair",
-            bank,
-            "--xml",
-            ref / "scene.xml",
-            "--count",
-            "32",
-            "--batch",
-            "4",
-        ],
-        logs / "training.log",
-        args.gpu,
-    )
-    stage = run / "policy/native-chair"
-    report = json.loads((stage / "results/result.json").read_text())
-    work = stage / report["work"]
-    if (
-        report["status"] != "pilot_only"
-        or report["updates"] != 10
-        or report["bank_sha256"] != sha256(bank / "staging/index.json")
-    ):
-        raise ValueError("Unexpected native pilot result")
-    native(
-        [
-            "-m",
-            "Policy.native.checkpoint",
-            work,
-            bank,
-            ref / "scene.xml",
-            "--choice",
-            "latest",
-            "--seed",
-            args.seed,
-            "--pair-only",
-        ],
-        logs / "evaluation.log",
-        "",
-    )
-    panel = work / "evaluation" / report["checkpoint_sha256"] / f"pair_{args.seed}.json"
-    rows = json.loads(panel.read_text())["rows"]
-    if len(rows) != 2 or [r["fault"] for r in rows] != [False, True]:
-        raise ValueError("Incomplete independent diagnostic")
-    evidence.update(
-        status="pilot_evaluated",
-        checkpoint=str((work / "latest.pt").relative_to(run)),
-        updates=report["updates"],
-        evaluation=str(panel.relative_to(run)),
-        passed=[r["passed"] for r in rows],
-    )
-    publish_diagnostic(run, evidence)
     print(summary, flush=True)
     return 0

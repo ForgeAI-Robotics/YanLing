@@ -1,1 +1,1 @@
-"""Reference-conditioned 29- and 41-motor policies for articulated bins."""
+"""Reference-conditioned G1/O6 interaction policies and physical reviews."""

@@ -1,4 +1,4 @@
-# Video2Policy pilot
+# Chair demonstration preparation
 
 Run from the YanLing root. The pilot tests one chair video and its paired
 interactions. It consumes a calibrated G1/O6 scene with a free chair, a fixed
@@ -6,16 +6,12 @@ desk and the 41-actuator order used by BONES-SEED. The profile in
 `config/chair-calibration.json` contains reach, withdrawal, scene translation
 and per-layout calibration parameters fitted to the 325-frame chair example.
 It contains no saved actions or policy weights. New clips may need a new
-calibration profile and scene adapter. The native trainer also accepts existing
-pedal and jug banks. Those tasks have no automatic end-to-end profile here.
+calibration profile and scene adapter.
 
 ## Run
 
 Use the [simulation environment](video-to-sim/models-and-api.md) with CPU
-MuJoCo, Torch, FFprobe and the [native CUDA runtime](native-policy.md).
-Register the tracker and pretrained model before starting. Set
-`YANLING_NATIVE_ENV` and `BONES_SOURCE` to use independent installations.
-The CLI starts training in a separate interpreter to isolate MuJoCo versions.
+MuJoCo, Torch and FFprobe. Register the tracker before starting.
 The following example uses a private reconstruction cache.
 
 ```bash
@@ -53,16 +49,10 @@ The pilot has only been validated with the matching reconstruction cache.
    Read `policy/motor-chair/results/result.json` for the active attempt.
    Each of the 13 layouts contributes a normal and a recovery-only episode.
    Canonicalize the desk frame and verify hashes and motor order before use.
-5. Run 32 simulation environments with batch size four, ten policy updates
-   and ten dynamics batches per update. Run a normal and an obstructed
-   scalar evaluation with a fresh seed and motor replay. A completed pilot
-   can contain a failed task. This diagnostic does not establish generalization.
 
-Read `video2policy.json` in the printed run directory for the checkpoint and
-evaluation paths. The two pass flags are ordered normal, then blocked.
-The native checkpoint also needs its matching prior and configuration.
-The pilot never approves hardware deployment. To generate only the bank
-from a published run, use the exact same video and its run-local reference.
+Read `video2policy.json` for the verified motor bank and source digests.
+This command ends at bank verification. To generate the bank from a published
+run, use the same video and its run-local reference.
 
 ```bash
 python -m Policy.demonstrations "$RUN/video-to-sim/search/results/result.json" --video "$VIDEO"

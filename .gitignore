@@ -10,7 +10,16 @@ results/
 checkpoints/*
 !checkpoints/README.md
 
-config/*.env
+*.env
+*.env.*
+*.pfx
+*.p8
+*.jks
+credentials.json
+secrets.json
+auth.json
+operation.json
+operation.txt
 !config/*.env.example
 
 # Local research and release artifacts
