@@ -215,6 +215,10 @@ class PaperCommand(BinCommand):
         root_ori = torch.where(grasp, reference.root_quat_w, root_ori)
         root_lin_vel = torch.where(grasp, reference.root_lin_vel_w, root_lin_vel)
         root_ang_vel = torch.where(grasp, reference.root_ang_vel_w, root_ang_vel)
+        shift = getattr(self, "training_xy", None)
+        if shift is not None:
+            root_pos = root_pos.clone()
+            root_pos[:, :2] += shift[env_ids]
         position = self.robot.data.default_joint_pos[env_ids].clone()
         velocity = torch.zeros_like(position)
         if self.cfg.carry_reset_with_palm:
@@ -249,6 +253,8 @@ class PaperCommand(BinCommand):
             paper[:, :3] = torch.where(holding, root_pos + offset, paper[:, :3])
             paper[:, 3:7] = torch.where(holding, quat_mul(change, paper[:, 3:7]), paper[:, 3:7])
             paper[:, 7:10] = torch.where(holding, shifted_velocity, paper[:, 7:10])
+        elif shift is not None:
+            paper[:, :2] += shift[env_ids] * holding
         # MuJoCo stores angular velocity in the paper frame; mjlab accepts world velocity.
         paper[:, 10:13] = quat_apply(paper[:, 3:7], paper[:, 10:13])
         if self.cfg.carry_reset_with_palm:

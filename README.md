@@ -112,12 +112,18 @@ actor and critic learn through imagined interactions.
 
 [Contact refinement](doc/interaction-policy.md) freezes the learned actor,
 adds a contact-conditioned correction and compares controllers in repeated
-physical rollouts. The motion prior and learned correction remain separate.
+simulation rollouts. [Physical calibration](doc/policy.md#calibrate-and-confirm)
+then fits hand and wrist feedback with the networks frozen. The same
+procedure runs on all four tasks, with separate weights for each scene.
+
+[Simulation results](doc/interaction-policy.md#simulation-results) report
+completion and repeatability for the selected controllers.
 
 ```bash
 source environment/native-policy.sh
 python -m yanling train "$DATASET" --check
 python -m yanling train "$DATASET" --gpu 0
+python -m yanling train "$DATASET" --gpu 0 --refine
 ```
 
 Set `DATASET` to a prepared `policy.json` in a pipeline run.

@@ -139,8 +139,80 @@ class ContactControl:
         self.sample = None
         self.audit_samples = []
 
+    def prepare_buffers(self, state):
+        """Restore only the feedback channels present in this checkpoint."""
+        for key, enable in (
+            ("residual_bounds", self.enable_schedule),
+            ("phase_gains", self.enable_gains),
+            ("grip_parameters", self.enable_grip),
+            ("servo_parameters", self.enable_servo),
+            ("approach_parameters", self.enable_approach),
+            ("closure_parameters", self.enable_closure),
+        ):
+            if key in state:
+                enable()
+
     def enable_schedule(self):
         self.register_buffer("residual_bounds", self.correction[-1].weight.new_tensor([0.05, 0.02]))
+
+    def enable_gains(self):
+        self.register_buffer("phase_gains", self.correction[-1].weight.new_ones((2, 41)))
+
+    def enable_approach(self):
+        w = self.correction[-1].weight
+        self.register_buffer("approach_parameters", w.new_zeros(12))
+        self.register_buffer("palm_path", w.new_zeros((261, 3)))
+        if hasattr(self, "active"):
+            self.bind_approach(self.motion)
+
+    def bind_approach(self, cmd):
+        from .wrist_servo import ApproachServo
+
+        self.approach_controller = ApproachServo(cmd, self.active)
+
+    def enable_servo(self):
+        self.register_buffer("servo_parameters", self.correction[-1].weight.new_zeros(9))
+        if hasattr(self, "active"):
+            self.bind_servo(self.motion)
+
+    def bind_servo(self, cmd):
+        from .wrist_servo import WristServo
+
+        self.servo = WristServo(cmd, self.active)
+
+    def enable_closure(self):
+        self.register_buffer("closure_parameters", self.correction[-1].weight.new_zeros(12))
+
+    def closure(self, feedback, frame):
+        # Per-drive approach bias and load-dependent compliance. The reference
+        # clock controls the blend. Contact forces come from the current state.
+        phase = self.approach_controller
+        age = phase.age[frame, None]
+        early = ((-age - 4) / 24).clamp(0, 1)
+        inputs = feedback[:, [4, 4, 5, 6, 6, 6]]
+        k = self.closure_parameters
+        return phase.weight[frame, None] * (
+            early * k[..., :6] * 0.045 + (1 - early) * k[..., 6:] * (1 - 2 * inputs) * 0.060
+        )
+
+    def enable_grip(self):
+        # Six O6 drive offsets, a load feedback coefficient and a command lag.
+        self.register_buffer("grip_parameters", self.correction[-1].weight.new_zeros(8))
+        if hasattr(self, "active"):
+            self.bind_grip(self.motion)
+
+    def bind_grip(self, cmd):
+        frames = torch.arange(len(self.active), device=self.active.device)
+        last = cmd.library.last_frame_of(frames)
+        future = torch.minimum(
+            frames[:, None] + torch.arange(11, device=frames.device), last[:, None]
+        )
+        window = 1 - torch.arange(11, device=frames.device) / 11
+        self.load_weight = (self.active[future] * window).amax(-1)
+        # Compare adjacent commands within each clip, without reading the simulated future.
+        previous = torch.maximum(frames - 1, cmd.library.clip_start[cmd.library.frame_clip])
+        target = cmd.hand_targets if hasattr(cmd, "hand_targets") else cmd.hand[cmd.next_frame, :12]
+        self.command_lag = (target[previous] - target).clamp(-0.08, 0.08)
 
     def bind_feedback(self, cmd):
         self.sensor = ContactSensor(getattr(self, "task", "pedal"), cmd)
@@ -149,6 +221,12 @@ class ContactControl:
             [model.joint("robot/" + name).range.tolist() for name in MOTORS]
         )
         self.active = cmd.grasp if hasattr(cmd, "grasp") else cmd.contact
+        if hasattr(self, "grip_parameters"):
+            self.bind_grip(cmd)
+        if hasattr(self, "servo_parameters"):
+            self.bind_servo(cmd)
+        if hasattr(self, "approach_parameters"):
+            self.bind_approach(cmd)
 
     def features(self, state, frame, wrist):
         relative = self.relative_pose(state, frame, wrist)
@@ -188,14 +266,39 @@ class ContactControl:
         if getattr(self, "mask_actor", False):
             feedback = torch.zeros_like(feedback)
         delta = self.correction(torch.cat((features, feedback, base), -1)).tanh()
+        if hasattr(self, "phase_gains"):
+            free, loaded = self.phase_gains.unbind(0)
+            delta = delta * torch.where(self.active[frame, None], loaded, free)
         if not simulated:
             self.deviation = delta.square().mean(-1)
         # Limit body changes in normalized motor units and fingers in radians.
         body_cap, hand_cap = getattr(self, "residual_bounds", (0.12, 0.04))
-        body = base[:, :29] + body_cap * delta[:, :29]
+        body_delta = body_cap * delta[:, :29]
+        if hasattr(self, "servo_parameters") and not getattr(self, "mask_actor", False):
+            servo = self.servo(self.servo_parameters, state, frame, wrist_pose)
+            body_delta = (body_delta + servo).clamp(-body_cap, body_cap)
+        if hasattr(self, "approach_parameters") and not getattr(self, "mask_actor", False):
+            correction = self.approach_controller.adjust(
+                self.approach_parameters, self.palm_path, state, frame, wrist_pose
+            )
+            body_delta = (body_delta + correction).clamp(-body_cap, body_cap)
+        body = base[:, :29] + body_delta
         q = self.hand_default + HAND_SCALE * base[:, 29:]
         cap = torch.where(self.active[frame, None], hand_cap, 0.5 * hand_cap)
-        shift = (cap * delta[:, 29:]).clamp(
+        shift = cap * delta[:, 29:]
+        if hasattr(self, "grip_parameters"):
+            # Apply a shared learned hand correction. Feedback closes the loop on
+            # measured loads, with the same actuator and joint limit clamps.
+            params = self.grip_parameters
+            force = feedback[:, 4:7].mean(-1, keepdim=True)
+            feedback_gain = 1 + params[..., 6:7] * (0.5 - force)
+            offset = params[..., :6] * self.load_weight[frame, None] * feedback_gain
+            delay = params[..., 7:8] * self.command_lag[frame, 6:]
+            right = shift[:, 6:] + offset + delay
+            if hasattr(self, "closure_parameters") and not getattr(self, "mask_actor", False):
+                right = right + self.closure(feedback, frame)
+            shift = torch.cat((shift[:, :6], right.clamp(-hand_cap, hand_cap)), dim=-1)
+        shift = shift.clamp(
             min=(self.limits[:, 0] - q).clamp_max(0), max=(self.limits[:, 1] - q).clamp_min(0)
         )
         if simulated and not self.training:

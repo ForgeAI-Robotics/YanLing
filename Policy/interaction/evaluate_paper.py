@@ -85,6 +85,37 @@ class PhysicalChecks:
         return (local.amin(1) >= self.low).all(1) & (local.amax(1) <= self.high).all(1)
 
 
+def load_actor(saved, geometry, mask_objects=False):
+    config = PolicyCfg(**saved["config"]["policy"])
+    actor = PaperPolicy
+    if "correction.0.weight" in saved["policy"]:
+        from .contact_control import ContactPaperActor
+
+        actor = ContactPaperActor
+    policy = actor(config, geometry, compact_objects=saved["config"].get("compact_objects", False))
+    policy.mask_actor = mask_objects or saved["config"].get("mask_actor", False)
+    policy.correct_grasp = saved["config"].get("correct_grasp", False)
+    policy.stable_task = saved["config"].get("stable_task", False)
+    if saved["config"].get("palm_alignment"):
+        policy.add_palm_alignment_anchor(
+            config,
+            geometry,
+            saved["config"]["tracking_body_residual"],
+            alignment_limit=saved["config"].get("palm_alignment_limit", 0.35),
+        )
+    elif saved["config"].get("balance_recovery"):
+        policy.add_recovery_anchor(config, geometry, saved["config"]["tracking_body_residual"])
+    elif saved["config"].get("reference_tracking"):
+        policy.add_pedal_baseline(config, geometry, saved["config"]["tracking_body_residual"])
+    if saved["config"].get("anchor_checkpoint"):
+        policy.add_frozen_anchor(config, geometry)
+    if "correction.0.weight" in saved["policy"]:
+        policy.prepare_buffers(saved["policy"])
+    policy.load_state_dict(saved["policy"])
+    policy.use_reference_residual = saved["config"].get("reference_residual", False)
+    return policy
+
+
 @torch.inference_mode()
 def evaluate(
     checkpoint,
@@ -118,35 +149,7 @@ def evaluate(
     grasp_safe = saved["config"].get("grasp_safe", False)
     stable_task = saved["config"].get("stable_task", False)
     measure_support_slip = measure_support_slip or bool(saved["config"].get("support_slip_weight"))
-    config = PolicyCfg(**saved["config"]["policy"])
-    geometry = pedal_geometry(data / "bin.xml")
-    actor = PaperPolicy
-    if "correction.0.weight" in saved["policy"]:
-        from .contact_control import ContactPaperActor
-
-        actor = ContactPaperActor
-    policy = actor(config, geometry, compact_objects=saved["config"].get("compact_objects", False))
-    policy.mask_actor = mask_objects or saved["config"].get("mask_actor", False)
-    policy.correct_grasp = saved["config"].get("correct_grasp", False)
-    policy.stable_task = stable_task
-    if saved["config"].get("palm_alignment"):
-        policy.add_palm_alignment_anchor(
-            config,
-            geometry,
-            saved["config"]["tracking_body_residual"],
-            alignment_limit=saved["config"].get("palm_alignment_limit", 0.35),
-        )
-    elif saved["config"].get("balance_recovery"):
-        policy.add_recovery_anchor(config, geometry, saved["config"]["tracking_body_residual"])
-    elif saved["config"].get("reference_tracking"):
-        policy.add_pedal_baseline(config, geometry, saved["config"]["tracking_body_residual"])
-    if saved["config"].get("anchor_checkpoint"):
-        policy.add_frozen_anchor(config, geometry)
-    if "residual_bounds" in saved["policy"]:
-        policy.enable_schedule()
-    policy.load_state_dict(saved["policy"])
-    policy.to(device).eval()
-    policy.use_reference_residual = saved["config"].get("reference_residual", False)
+    policy = load_actor(saved, pedal_geometry(data / "bin.xml"), mask_objects).to(device).eval()
     del saved
     args = SuperMimicEnvCfgArgs(
         npz_files=[str(path) for path in paths],

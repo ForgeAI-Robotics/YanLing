@@ -72,8 +72,8 @@ def load_actor(saved, task):
 
         actor = ContactManipulationActor
     policy = actor(PolicyCfg(**saved["config"]["policy"]), task)
-    if "residual_bounds" in saved["policy"]:
-        policy.enable_schedule()
+    if "correction.0.weight" in saved["policy"]:
+        policy.prepare_buffers(saved["policy"])
     policy.load_state_dict(saved["policy"])
     return policy
 

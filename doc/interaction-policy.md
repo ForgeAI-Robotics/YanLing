@@ -51,10 +51,38 @@ numbers of consistently and majority-successful cases must also hold up.
 Two consecutive large regressions trigger rollback while retaining the
 contact estimator.
 
-A final [scale comparison](../Policy/interaction/bound_review.py) evaluates
+A [scale comparison](../Policy/interaction/bound_review.py) evaluates
 the retained controller against the last raw proposal with its correction
 bounds reduced to 25%. The same development rule applies. Ties retain the
 incumbent. The selection summary records the decision and checkpoint hashes.
+
+## Physical calibration
+
+[Run calibration](policy.md#calibrate-and-confirm) after refinement. The
+[search](../Policy/interaction/phase_search.py) freezes the networks and
+uses the cross-entropy method to fit a small feedback controller. Every
+candidate in a batch sees the same initial states. Full task completion
+determines its score. Ties favor smaller corrections.
+
+The [scheduler](../Policy/interaction/physical_course.py) retains the
+initial controller when at least 95% of development attempts succeed
+and at least 80% of cases succeed on all three repeats. Near this level
+it first tries wrist feedback. Otherwise it fits grip offsets, contact
+load feedback and hand timing, then combines these with
+[palm alignment](../Policy/interaction/wrist_servo.py). A damped inverse
+Jacobian maps palm errors to bounded arm commands. The simulator moves
+an initially held payload with the hand at reset and then evolves it
+under the scene physics.
+
+Balanced search gives 70% weight to overall completion and 30% to the
+weakest reset group. Additional stages can test measurement bias and
+load-dependent finger closure. For these stages a paired check compares
+the proposal with its parent on three fresh batches of 42 cases. Each
+case averages 16 simulator replicas per controller. Promotion requires a
+mean gain of at least three percentage points, improvement in at least two
+batches and no group loss over two points. The development rule still
+applies, with ties allowed against the retained parent when completion,
+majority and consistent counts all hold.
 
 ## Frozen review
 
@@ -71,3 +99,30 @@ Inspect each trial's goal, vetoes and terminal state. Keep the full trial
 denominator and distinguish repeated successes from distinct successful
 cases. A motor replay, a trained free-base rollout and a hardware test
 answer different questions.
+
+## Simulation results
+
+These internal runs used calibrated scenes and a separate model per task.
+Each selected model was reloaded and evaluated three times on 51 cases.
+The last column counts cases completed on all three attempts.
+
+| Task | Calibration runs combined | Selected seed | Confirmation | Success rate | All three |
+|---|---:|---:|---:|---:|---:|
+| Carry a water bucket | 346/459 | 0 | 123/153 | 80.4% | 35/51 |
+| Step on the pedal and deposit paper | 380/459 | 2 | 135/153 | 88.2% | 41/51 |
+| Bend and lift a bag | 153/153 | 0 | 153/153 | 100.0% | 51/51 |
+| Press an elevator button | 454/459 | 0 | 152/153 | 99.3% | 50/51 |
+
+The combined column uses the latest completed run per calibration seed.
+Seeds 0, 1 and 2 shared the same refined network for a given task. Bag
+lifting met the initial stopping rule and retained one controller. The
+foundation checkpoints used here came from ticks 3,000 for the bucket
+and button, and 12,000 for disposal and the bag. The schedule above
+describes the full training budget.
+
+These measurements track consistency on our internal simulation
+benchmark, which was reused during iteration. For disposal,
+the selected controller also completed 33/51 paired hand and paper
+resets, 0/51 independent perturbations and 0/51 locked-mechanism controls.
+The table counts standard replays separately from those interventions.
+Scene exports and trained weights remain local.

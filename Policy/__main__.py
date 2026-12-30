@@ -25,7 +25,27 @@ def main(argv=None):
         metavar="JOB",
         help="Compare frozen controllers for a completed refinement",
     )
+    mode.add_argument(
+        "--physical-from",
+        type=Path,
+        metavar="VALIDATION",
+        help="Calibrate a frozen controller from a bound-validation directory",
+    )
+    mode.add_argument(
+        "--confirm-from",
+        type=Path,
+        metavar="VALIDATION",
+        help="Select a calibration seed by development scores and replay its controller",
+    )
+    parser.add_argument("--seed", type=int, help="Physical calibration seed (default 0)")
+    parser.add_argument(
+        "--reuse-stages", action="store_true", help="Resume verified calibration stages"
+    )
     args = parser.parse_args(argv)
+    if (args.seed is not None or args.reuse_stages) and not args.physical_from:
+        parser.error("--seed and --reuse-stages require --physical-from")
+    if args.seed is not None and args.seed < 0:
+        parser.error("Expected a nonnegative seed")
     if args.gpu < 0:
         parser.error("Expected a nonnegative GPU index")
     os.environ["CUDA_VISIBLE_DEVICES"] = str(args.gpu)
@@ -38,7 +58,18 @@ def main(argv=None):
             from .interaction.refine import refine
 
             job = refine(task)
-            select(job, workers=1, development=True)
+            validation = select(job, workers=1, development=True)
+            print("Bound validation", validation, flush=True)
+        elif args.physical_from or args.confirm_from:
+            from .interaction.physical_course import run
+
+            run(
+                task,
+                args.physical_from or args.confirm_from,
+                args.seed or 0,
+                reuse=args.reuse_stages,
+                confirm=bool(args.confirm_from),
+            )
         elif args.review:
             from Text2Video.artifacts import write_json
 

@@ -105,3 +105,39 @@ Refinement uses the latest run's validated foundation actor. It prints
 the selected controller path under `bound-validation/<timestamp>/selected.pt`.
 Pass the refinement job directory to review. Keep its original paths intact
 so that review can verify the parent, inputs and candidate checkpoints.
+
+## Calibrate and confirm
+
+Set `VALIDATION` to the directory printed after `Bound validation` by
+`--refine`. This is the directory containing `selected.pt`, one level
+below `bound-validation/`. Use the same directory for every seed.
+
+```bash
+set -e
+for seed in 0 1 2; do
+    python -m yanling train "$DATASET" --gpu 0 --physical-from "$VALIDATION" --seed "$seed"
+done
+python -m yanling train "$DATASET" --gpu 0 --confirm-from "$VALIDATION"
+```
+
+Each seed uses the same foundation and 600-step refinement. If the initial
+controller meets the early stopping rule, one seed suffices. Add
+`--reuse-stages` to a calibration command to resume a unique saved fit per
+stage and seed. Keep the original dataset, validation and checkpoint
+paths intact. The default is one replay worker. Set
+`YANLING_REVIEW_WORKERS` to 2 or 3 if GPU memory allows.
+
+Inside `$VALIDATION`, inspect the following files.
+
+| Output | Contents |
+|---|---|
+| `calibration/<stage>-search/seed-N/<time>/` | Training draws, complete outcomes, candidate and development evaluations |
+| `physical-course/seed-N/<time>/selection.json` | Promotion decisions, validation digest and selected checkpoint identity |
+| `physical-course/seed-N/<time>/selected.pt` | Frozen policy and fitted feedback parameters |
+| `physical-course/confirmation/<time>/summary.json` | Seed ranking, fresh replay counts, case IDs and evaluation digests |
+
+Confirmation ranks the latest completed run for each seed by development
+completion rate, number of cases completed on all three repeats, lowest
+repeat score and finally lower seed number. The command reloads the chosen
+checkpoint and runs the [evaluation protocol](interaction-policy.md#frozen-review).
+Use trusted local checkpoints. The native runtime loads serialized PyTorch objects.
