@@ -219,6 +219,34 @@ def replay(task, data, checkpoint, folder, mode, row):
     return metrics, report
 
 
+def course_winner(task, work):
+    """Rank verified development panels, preferring the foundation on a tie."""
+    candidates = [selection(task, work / name) for name in ("foundation", "continuation")]
+    row, checkpoint = max(candidates, key=lambda pair: pair[0]["score"])
+    profiles = {
+        load(work / name / "request.json").get("reward_profile")
+        for name in ("foundation", "continuation")
+    }
+    if len(profiles) != 1:
+        raise ValueError("The reward changed between training stages")
+    return row, checkpoint, candidates
+
+
+def refinement_source(task, work):
+    """Use the same development winner as the completed native course."""
+    summary_path = work / "summary.json"
+    if not summary_path.exists() and not (work / "continuation").exists():
+        # Earlier foundation-only runs can have a reviewed best before the full budget.
+        foundation = work / "foundation"
+        return load(foundation / "panel.json")["best"], foundation / "best.pt"
+    row, checkpoint, _ = course_winner(task, work)
+    if summary_path.exists():
+        summary = load(summary_path)
+        if summary["task"] != task or summary["selected"] != row:
+            raise ValueError("Course summary disagrees with the verified development winner")
+    return row, checkpoint
+
+
 def finish(task, work, data):
     initial = load(work / "foundation/training/initialization.json")
     if (
@@ -229,17 +257,10 @@ def finish(task, work, data):
         or initial["start_updates"]
     ):
         raise ValueError("Unexpected initialization")
-    candidates = [selection(task, work / name) for name in ("foundation", "continuation")]
-    row, checkpoint = max(candidates, key=lambda pair: pair[0]["score"])
-    profiles = {
-        load(work / name / "request.json").get("reward_profile")
-        for name in ("foundation", "continuation")
-    }
-    if len(profiles) != 1:
-        raise ValueError("The reward changed between training stages")
+    row, checkpoint, candidates = course_winner(task, work)
     summary = {
         "task": task,
-        "reward_profile": profiles.pop(),
+        "reward_profile": load(work / "foundation/request.json").get("reward_profile"),
         "initialization": initial,
         "selected": row,
         "checkpoint": str(checkpoint),

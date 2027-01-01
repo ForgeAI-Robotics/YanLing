@@ -101,7 +101,10 @@ python -m yanling train "$DATASET" --gpu 0 --refine
 python -m yanling train "$DATASET" --gpu 0 --review "$JOB"
 ```
 
-Refinement uses the latest run's validated foundation actor. It prints
+Refinement verifies the latest run and compares the best development
+scores from foundation and continuation. A tie keeps the foundation
+actor. The job records the source path and its review in `request.json`.
+The command prints
 the selected controller path under `bound-validation/<timestamp>/selected.pt`.
 Pass the refinement job directory to review. Keep its original paths intact
 so that review can verify the parent, inputs and candidate checkpoints.
@@ -120,7 +123,7 @@ done
 python -m yanling train "$DATASET" --gpu 0 --confirm-from "$VALIDATION"
 ```
 
-Each seed uses the same foundation and 600-step refinement. If the initial
+Each seed uses the same selected actor and 600-step refinement. If the initial
 controller meets the early stopping rule, one seed suffices. Add
 `--reuse-stages` to a calibration command to resume a unique saved fit per
 stage and seed. Keep the original dataset, validation and checkpoint

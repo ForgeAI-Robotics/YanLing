@@ -14,7 +14,7 @@ from supermimic.envs.mdp.commands import MultiClipMotionCommand
 from Text2Video.artifacts import sha256, write_json
 
 from . import monitor, worker
-from .course_review import counts
+from .course_review import counts, refinement_source
 from .inputs import load
 from .repeated_course import REPEATS, RepeatedCourse
 from .reward_curriculum import STAGES
@@ -307,23 +307,19 @@ def train(task, job, data, cfg, source):
 
 def refine(task):
     base, data, inputs = worker.resolve_inputs(task)
-    parent = base / load(base / "latest.json")["name"]
-    prior = parent / "foundation"
-    source = prior / "best.pt"
-    selected = load(prior / "panel.json")["best"]
-    if (
-        parent.resolve().parent != base.resolve()
-        or inputs != load(parent / "inputs.json")
-        or selected["sha256"] != sha256(source)
-        or load(prior / "request.json")["task"] != task
-    ):
-        raise ValueError("Source provenance mismatch")
-    raw = load(prior / "evaluation" / str(selected["iteration"]) / "evaluation.json")
-    counts(task, raw, selected["sha256"], "validation")
-    if raw["iteration"] != selected["iteration"]:
-        raise ValueError("Source review does not match selected checkpoint")
     with (base / "course.lock").open("a") as lock:
         fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        parent = base / load(base / "latest.json")["name"]
+        if parent.resolve().parent != base.resolve() or inputs != load(parent / "inputs.json"):
+            raise ValueError("Source provenance mismatch")
+        selected, source = refinement_source(task, parent)
+        prior = source.parent
+        if selected["sha256"] != sha256(source) or load(prior / "request.json")["task"] != task:
+            raise ValueError("Source provenance mismatch")
+        raw = load(prior / "evaluation" / str(selected["iteration"]) / "evaluation.json")
+        counts(task, raw, selected["sha256"], "validation")
+        if raw["iteration"] != selected["iteration"]:
+            raise ValueError("Source review does not match selected checkpoint")
         job = (
             base.parent
             / "repeated-refinement"

@@ -17,7 +17,7 @@ def main(argv=None):
     mode.add_argument(
         "--refine",
         action="store_true",
-        help="Refine a verified foundation actor and select the residual scale",
+        help="Refine the development-selected actor and select the residual scale",
     )
     mode.add_argument(
         "--review",

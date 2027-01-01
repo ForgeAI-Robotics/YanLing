@@ -110,8 +110,9 @@ initialization drives 29 G1 body motors and bounded corrections to 12 O6
 hand targets. Simulation supplies transitions for the world model. The
 actor and critic learn through imagined interactions.
 
-[Contact refinement](doc/interaction-policy.md) freezes the learned actor,
-adds a contact-conditioned correction and compares controllers in repeated
+[Contact refinement](doc/interaction-policy.md) selects the actor with the
+best development score across foundation and continuation. It freezes that
+actor, learns a contact-conditioned correction and compares controllers in repeated
 simulation rollouts. [Physical calibration](doc/policy.md#calibrate-and-confirm)
 then fits hand and wrist feedback with the networks frozen. The same
 procedure runs on all four tasks, with separate weights for each scene.

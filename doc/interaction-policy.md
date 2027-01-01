@@ -35,8 +35,15 @@ events. A high training return alone cannot select a successful controller.
 
 ## Contact refinement
 
-`--refine` takes the best physically evaluated **foundation** checkpoint.
-The continuation remains a separate comparison. Refinement freezes the
+`--refine` uses the [same selection rule](../Policy/interaction/course_review.py)
+as joint training. It verifies both stages and compares their best
+development scores. A tie keeps the foundation checkpoint. Final replay
+scores do not enter this decision. A conflicting course summary or an
+incomplete continuation stops refinement. For older runs with neither a
+continuation nor a course summary, the reviewed foundation checkpoint
+remains eligible.
+
+Refinement freezes the
 selected actor and trains a bounded correction using relative wrist and
 object motion, contact groups, normal forces and relative velocity.
 The contact estimator learns from simulation replay and supplies contact
@@ -102,7 +109,8 @@ answer different questions.
 
 ## Simulation results
 
-These internal runs used calibrated scenes and a separate model per task.
+These measurements used the earlier foundation-only selection rule,
+calibrated scenes and a separate model per task.
 Each selected model was reloaded and evaluated three times on 51 cases.
 The last column counts cases completed on all three attempts.
 
